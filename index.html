@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100d0a">
+    <meta
+      name="description"
+      content="A dark amber cavern game prototype, ready for its first gameplay systems."
+    >
+    <title>Amber Cavern Centrifuge</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <a class="brand" href="./" aria-label="Amber Cavern Centrifuge home">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span class="brand-name">Amber Cavern <strong>Centrifuge</strong></span>
+        </a>
+        <span class="build-status"><span aria-hidden="true"></span> Prototype</span>
+      </header>
+
+      <section class="game-panel" aria-label="Game preview">
+        <div class="panel-topline">
+          <span>FIELD NOTES <span class="separator">/</span> AMBER VEIN 01</span>
+          <span class="system-indicator"><span aria-hidden="true"></span> SYSTEMS STANDBY</span>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="gameCanvas" aria-label="Amber cavern game preview">
+            Your browser does not support the HTML5 Canvas element.
+          </canvas>
+        </div>
+
+        <div class="panel-bottomline">
+          <span>DEPTH <strong>—</strong></span>
+          <span>RESIN PRESSURE <strong>—</strong></span>
+          <span>COLLECTED ORE <strong>—</strong></span>
+        </div>
+      </section>
+
+      <footer class="game-footer">
+        <p>THE CAVERN IS QUIET. FOR NOW.</p>
+        <p class="footer-note">A browser game prototype <span aria-hidden="true">·</span> More systems coming soon</p>
+      </footer>
+    </main>
+  </body>
+</html>
