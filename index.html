@@ -40,11 +40,38 @@
           </canvas>
         </div>
 
-        <div class="panel-bottomline">
-          <span>DEPTH <strong id="depthHud">—</strong></span>
-          <span>RESIN PRESSURE <strong id="pressureHud">—</strong></span>
-          <span>COLLECTED ORE <strong id="oreHud">—</strong></span>
-        </div>
+        <section class="game-hud" id="gameHud" aria-label="Expedition status" aria-live="polite" hidden>
+          <div class="game-hud-objective">
+            <span>OBJECTIVE</span>
+            <strong id="objectiveHud">—</strong>
+          </div>
+          <div class="game-hud-grid">
+            <div class="game-hud-card">
+              <span>DEPTH</span>
+              <strong id="depthHud">—</strong>
+            </div>
+            <div class="game-hud-card">
+              <span>ORE PROGRESS</span>
+              <strong id="oreHud">—</strong>
+            </div>
+            <div class="game-hud-card" id="errorsHudCard">
+              <span>MISTAKES / MISSES</span>
+              <strong id="errorsHud">—</strong>
+            </div>
+            <div class="game-hud-card">
+              <span>ACTIVE TIME</span>
+              <strong id="timerHud">—</strong>
+            </div>
+            <div class="game-hud-card" id="pressureHudCard" hidden>
+              <span id="pressureHudLabel">RESIN PRESSURE</span>
+              <strong id="pressureHud">—</strong>
+            </div>
+            <div class="game-hud-card" id="machineHudCard" hidden>
+              <span>MACHINE HEALTH</span>
+              <strong id="machineHud">—</strong>
+            </div>
+          </div>
+        </section>
       </section>
 
       <footer class="game-footer">

@@ -260,6 +260,20 @@ function loadFinalRecord() {
 
 const canvas = document.querySelector("#gameCanvas");
 const context = canvas?.getContext("2d", { alpha: false });
+const hudElements = {
+  container: document.querySelector("#gameHud"),
+  objective: document.querySelector("#objectiveHud"),
+  depth: document.querySelector("#depthHud"),
+  ore: document.querySelector("#oreHud"),
+  errors: document.querySelector("#errorsHud"),
+  errorsCard: document.querySelector("#errorsHudCard"),
+  timer: document.querySelector("#timerHud"),
+  pressure: document.querySelector("#pressureHud"),
+  pressureLabel: document.querySelector("#pressureHudLabel"),
+  pressureCard: document.querySelector("#pressureHudCard"),
+  machines: document.querySelector("#machineHud"),
+  machineCard: document.querySelector("#machineHudCard"),
+};
 let environmentCanvas = null;
 let dustParticles = [];
 let uiButtons = [];
@@ -465,6 +479,125 @@ function formatRunTime(seconds) {
   const minutes = Math.floor(totalSeconds / 60);
   const remainingSeconds = String(totalSeconds % 60).padStart(2, "0");
   return `${minutes}:${remainingSeconds}`;
+}
+
+function setHudText(element, value) {
+  if (element && element.textContent !== value) element.textContent = value;
+}
+
+function updateGameHud() {
+  const { container } = hudElements;
+  if (!container) return;
+
+  const isPlaying = game.state === GAME_STATES.PLAYING;
+  if (container.hidden === isPlaying) container.hidden = !isPlaying;
+  if (!isPlaying) return;
+
+  const record = getCurrentRunRecord();
+  const run = record ? record.level : null;
+  let objective = "Expedition objective unavailable.";
+  let oreProgress = "—";
+  let errors = "—";
+  let timer = `RUN ${formatRunTime(game.runElapsedTime)}`;
+  let pressureLabel = "";
+  let pressure = "";
+  let showPressure = false;
+  let machines = "";
+  let showMachines = false;
+  let errorsWarning = false;
+  let pressureWarning = false;
+  let machineWarning = false;
+
+  if (game.currentLevel === 1) {
+    objective = `Match the required node and density · Process ${LEVEL_ONE_TARGET} ores · ${LEVEL_ONE_MAX_MISTAKES} mistakes maximum`;
+    oreProgress = `${game.levelOne.collected} / ${LEVEL_ONE_TARGET} processed`;
+    errors = `${game.levelOne.mistakes} / ${LEVEL_ONE_MAX_MISTAKES} mistakes`;
+    errorsWarning = game.levelOne.mistakes >= LEVEL_ONE_MAX_MISTAKES - 1;
+  } else if (game.currentLevel === 3) {
+    const level = game.levelThree;
+    const totalErrors = level.mistakes + level.missed;
+    objective = `Process ${LEVEL_THREE_TARGET} ores · Keep resin below 100% · ${LEVEL_THREE_MAX_ERRORS} errors maximum`;
+    oreProgress = `${level.collected} / ${LEVEL_THREE_TARGET} processed`;
+    errors = `${level.mistakes} wrong · ${level.missed} missed · ${totalErrors} / ${LEVEL_THREE_MAX_ERRORS}`;
+    timer += ` · ORE ${Math.ceil(level.oreTimeRemaining)}s`;
+    pressureLabel = "RESIN PRESSURE";
+    pressure = `${level.resinPressure}% / 100%`;
+    showPressure = true;
+    errorsWarning = totalErrors >= LEVEL_THREE_MAX_ERRORS - 1;
+    pressureWarning = level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE;
+  } else if (game.currentLevel === 4) {
+    const level = game.levelFour;
+    const totalErrors = level.mistakes + level.missed;
+    objective = `Process ${LEVEL_FOUR_TARGET} ores · Repair faults before damage reaches 100% · ${LEVEL_FOUR_MAX_ERRORS} errors maximum`;
+    oreProgress = `${level.collected} / ${LEVEL_FOUR_TARGET} processed`;
+    errors = `${level.mistakes} wrong · ${level.missed} missed · ${totalErrors} / ${LEVEL_FOUR_MAX_ERRORS}`;
+    timer += ` · ORE ${Math.ceil(level.oreTimeRemaining)}s`;
+    showMachines = true;
+    errorsWarning = totalErrors >= LEVEL_FOUR_MAX_ERRORS - 1;
+    machineWarning = level.machines.some((machine) => machine.malfunctioning || machine.damage >= 70);
+    machines = formatMachineHud(level);
+  } else if (game.currentLevel === 5) {
+    const level = game.levelFive;
+    const stage = getLevelFiveStage();
+    const stageObjective = stage === 1
+      ? "Match node and density"
+      : stage === 2
+        ? "Match node and density · Conveyor reverses every third activation"
+        : "Match node and density · Avoid resin · Repair damaged machines";
+    objective = `Stage ${stage} of 3 · ${stageObjective} · ${LEVEL_FIVE_TARGET} ores total`;
+    oreProgress = `Stage ${level.collected % LEVEL_FIVE_STAGE_SIZE} / ${LEVEL_FIVE_STAGE_SIZE} · Total ${level.collected} / ${LEVEL_FIVE_TARGET}`;
+    errors = `${level.mistakes} wrong · ${level.missed} missed`;
+    timer += ` · ORE ${Math.ceil(level.oreTimeRemaining)}s`;
+    pressureLabel = "CORE STABILITY / RESIN";
+    pressure = `CORE ${level.coreStability}% · RESIN ${level.resinPressure}%`;
+    showPressure = true;
+    pressureWarning = level.coreStability <= LEVEL_FIVE_DANGER_STABILITY
+      || level.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE * 0.7;
+    if (stage === 3) {
+      showMachines = true;
+      machineWarning = level.machines.some((machine) => machine.malfunctioning || machine.damage >= 70);
+      machines = formatMachineHud(level);
+    }
+  }
+
+  if (!run) {
+    oreProgress = "—";
+    errors = "—";
+  }
+  setHudText(hudElements.objective, objective);
+  setHudText(hudElements.depth, String(game.currentLevel).padStart(2, "0"));
+  setHudText(hudElements.ore, oreProgress);
+  setHudText(hudElements.errors, errors);
+  setHudText(hudElements.timer, timer);
+  if (hudElements.errorsCard) hudElements.errorsCard.classList.toggle("is-warning", errorsWarning);
+  if (hudElements.pressureCard) hudElements.pressureCard.hidden = !showPressure;
+  setHudText(hudElements.pressureLabel, pressureLabel);
+  setHudText(hudElements.pressure, pressure);
+  if (hudElements.pressureCard) hudElements.pressureCard.classList.toggle("is-warning", pressureWarning);
+  if (hudElements.machineCard) hudElements.machineCard.hidden = !showMachines;
+  setHudText(hudElements.machines, machines);
+  if (hudElements.machineCard) hudElements.machineCard.classList.toggle("is-warning", machineWarning);
+}
+
+function formatMachineHud(level) {
+  const machineNames = ["A", "B", "C"];
+  const status = level.machines.map((machine, index) => {
+    const name = machine.name || machineNames[index];
+    const condition = machine.malfunctioning
+      ? "FAULT"
+      : `${Math.round(machine.damage)}%`;
+    return `${name}:${condition}`;
+  }).join(" · ");
+  if (level.repairMachineIndex === null) return status;
+
+  const repairPercent = Math.floor(
+    level.repairProgress / (game.currentLevel === 5
+      ? LEVEL_FIVE_REPAIR_DURATION
+      : LEVEL_FOUR_REPAIR_DURATION) * 100,
+  );
+  const repairing = level.machines[level.repairMachineIndex];
+  const repairName = repairing.name || machineNames[level.repairMachineIndex];
+  return `${status} · REPAIR ${repairName} ${repairPercent}%`;
 }
 
 function resetLevelOne() {
@@ -3282,26 +3415,9 @@ function drawPlayingScreen() {
       drawText("ARROWS / 1-3: NODE    7-9: DRUM    CLICK DRUM: SELECT    SPACE / E: ACTIVATE", 640, 558, 9, "#8f7a60", 500);
     }
   }
-  if (game.currentLevel === 1) {
-    drawText(
-      `COLLECTED ${game.levelOne.collected} / ${LEVEL_ONE_TARGET}    MISTAKES ${game.levelOne.mistakes} / ${LEVEL_ONE_MAX_MISTAKES}`,
-      640,
-      598,
-      11,
-      "#d4b483",
-      600,
-    );
-  } else if (game.currentLevel === 3) {
+  if (game.currentLevel === 3) {
     const level = game.levelThree;
     const currentOre = getCurrentLevelThreeOre();
-    drawText(
-      `PROCESSED ${level.collected} / ${LEVEL_THREE_TARGET}    WRONG ${level.mistakes}    MISSED ${level.missed}`,
-      640,
-      598,
-      11,
-      "#d4b483",
-      600,
-    );
     if (level.feedbackTime > 0) {
       drawText(level.feedbackText, 640, 625, 10, level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE ? "#ff8669" : "#f4c76f", 600);
     } else {
@@ -3309,14 +3425,6 @@ function drawPlayingScreen() {
     }
   } else if (game.currentLevel === 4) {
     const level = game.levelFour;
-    drawText(
-      `PROCESSED ${level.collected} / ${LEVEL_FOUR_TARGET}    WRONG ${level.mistakes}    MISSED ${level.missed}`,
-      640,
-      598,
-      11,
-      "#d4b483",
-      600,
-    );
     if (!drawMachineRepairFeedback(level, LEVEL_FOUR_REPAIR_DURATION, 625)) {
       drawText(
         level.warningTime > 0
@@ -3331,18 +3439,9 @@ function drawPlayingScreen() {
     }
   } else if (game.currentLevel === 5) {
     const level = game.levelFive;
-    const stage = getLevelFiveStage();
     const stabilityColor = level.coreStability <= LEVEL_FIVE_DANGER_STABILITY
       ? "#e45e49"
       : "#d99742";
-    drawText(
-      `STAGE ${stage}/3 · ${level.collected % LEVEL_FIVE_STAGE_SIZE}/${LEVEL_FIVE_STAGE_SIZE} STAGE ORES · ${level.collected}/${LEVEL_FIVE_TARGET} TOTAL`,
-      640,
-      610,
-      11,
-      "#e4c487",
-      600,
-    );
     drawText(`CORE STABILITY ${level.coreStability}%`, 405, 632, 10, level.coreStability <= LEVEL_FIVE_DANGER_STABILITY ? "#ff795e" : "#c9ab7f", 700, "left");
     roundRectPath(565, 626, 310, 12, 6);
     context.fillStyle = "rgba(12, 9, 7, 0.9)";
@@ -3673,44 +3772,7 @@ function render() {
       break;
   }
 
-  const depthHud = document.querySelector("#depthHud");
-  const pressureHud = document.querySelector("#pressureHud");
-  const oreHud = document.querySelector("#oreHud");
-  if (depthHud) depthHud.textContent = game.state === GAME_STATES.PLAYING
-    ? String(game.currentLevel).padStart(2, "0")
-    : "—";
-  if (pressureHud) {
-    if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
-      pressureHud.textContent = `${game.levelThree.resinPressure}%`;
-      pressureHud.style.color = game.levelThree.resinPressure >= LEVEL_THREE_DANGER_PRESSURE
-        ? "#ff8669"
-        : "";
-    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 5) {
-      pressureHud.textContent = `${game.levelFive.resinPressure}%`;
-      pressureHud.style.color = game.levelFive.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE * 0.7
-        ? "#ff8669"
-        : "";
-    } else {
-      pressureHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
-        ? "STABLE"
-        : "—";
-      pressureHud.style.color = "";
-    }
-  }
-  if (oreHud) {
-    if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
-      oreHud.textContent = `${game.levelThree.collected}/${LEVEL_THREE_TARGET} · W${game.levelThree.mistakes} M${game.levelThree.missed}`;
-    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
-      oreHud.textContent = `${game.levelFour.collected}/${LEVEL_FOUR_TARGET} · W${game.levelFour.mistakes} M${game.levelFour.missed}`;
-    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 5) {
-      oreHud.textContent = `STAGE ${getLevelFiveStage()}/3 · ${game.levelFive.collected}/${LEVEL_FIVE_TARGET} · W${game.levelFive.mistakes} M${game.levelFive.missed}`;
-    } else {
-      oreHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
-        ? `${getCurrentLevelOneOre().name} · ${game.levelOne.collected}/${LEVEL_ONE_TARGET} · ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES} ERRORS`
-        : "—";
-    }
-  }
-
+  updateGameHud();
   updateCanvasCursor();
 }
 
