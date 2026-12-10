@@ -61,6 +61,9 @@ function buildCavernBackdrop() {
     LOGICAL_HEIGHT * 0.46,
     LOGICAL_WIDTH * 0.68,
   );
+  gradient.addColorStop(0, "#302013");
+  gradient.addColorStop(0.52, "#1c140d");
+  gradient.addColorStop(1, COLORS.background);
   environmentContext.fillStyle = gradient;
   environmentContext.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -72,6 +75,7 @@ function buildCavernBackdrop() {
   environmentContext.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   drawDistantCavern(environmentContext);
+  drawRearCavernLayers(environmentContext);
   drawSideCavernWalls(environmentContext);
   drawCavernCeiling(environmentContext);
   drawEmbeddedMechanism(environmentContext, 155, 366, 0.82);
@@ -122,6 +126,44 @@ function drawDistantCavern(target) {
   target.lineTo(0, LOGICAL_HEIGHT);
   target.closePath();
   target.fill();
+  target.restore();
+}
+
+function drawRearCavernLayers(target) {
+  target.save();
+  target.lineCap = "round";
+
+  target.strokeStyle = "rgba(92, 63, 39, 0.2)";
+  target.lineWidth = 22;
+  target.beginPath();
+  target.moveTo(216, 598);
+  target.bezierCurveTo(282, 388, 313, 202, 478, 158);
+  target.quadraticCurveTo(640, 111, 802, 158);
+  target.bezierCurveTo(967, 202, 998, 388, 1064, 598);
+  target.stroke();
+
+  target.strokeStyle = "rgba(166, 112, 60, 0.17)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(230, 584);
+  target.bezierCurveTo(298, 383, 330, 211, 484, 171);
+  target.quadraticCurveTo(640, 128, 796, 171);
+  target.bezierCurveTo(950, 211, 982, 383, 1050, 584);
+  target.stroke();
+
+  target.strokeStyle = "rgba(99, 73, 49, 0.16)";
+  target.lineWidth = 3;
+  [
+    [267, 548, 286, 432, 320, 365],
+    [297, 584, 317, 474, 349, 411],
+    [1013, 548, 994, 432, 960, 365],
+    [983, 584, 963, 474, 931, 411],
+  ].forEach(([x1, y1, cx, cy, x2, y2]) => {
+    target.beginPath();
+    target.moveTo(x1, y1);
+    target.quadraticCurveTo(cx, cy, x2, y2);
+    target.stroke();
+  });
   target.restore();
 }
 
@@ -495,6 +537,40 @@ function drawCavernFloor(target) {
     target.beginPath();
     target.moveTo(x1, y1);
     target.quadraticCurveTo(cx, cy, x2, y2);
+    target.stroke();
+  });
+
+  target.strokeStyle = "rgba(99, 75, 52, 0.22)";
+  target.lineWidth = 1.5;
+  [
+    [12, 642, 94, 622, 172, 638],
+    [302, 631, 382, 650, 476, 638],
+    [487, 670, 568, 647, 638, 662],
+    [668, 635, 757, 653, 842, 637],
+    [972, 666, 1052, 642, 1128, 657],
+    [1134, 635, 1185, 624, 1268, 643],
+  ].forEach(([x1, y1, cx, cy, x2, y2]) => {
+    target.beginPath();
+    target.moveTo(x1, y1);
+    target.quadraticCurveTo(cx, cy, x2, y2);
+    target.stroke();
+  });
+
+  const stones = [
+    [36, 636, 10, 4], [151, 671, 8, 3], [325, 620, 7, 3],
+    [394, 682, 12, 4], [534, 641, 9, 3], [715, 683, 11, 4],
+    [817, 625, 8, 3], [1002, 674, 10, 4], [1171, 631, 9, 3],
+    [1238, 684, 12, 4],
+  ];
+  stones.forEach(([x, y, width, height], index) => {
+    target.fillStyle = index % 2 === 0
+      ? "rgba(125, 91, 56, 0.34)"
+      : "rgba(63, 49, 37, 0.62)";
+    target.beginPath();
+    target.ellipse(x, y, width, height, index * 0.18, 0, Math.PI * 2);
+    target.fill();
+    target.strokeStyle = "rgba(177, 129, 72, 0.18)";
+    target.lineWidth = 1;
     target.stroke();
   });
 
