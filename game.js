@@ -124,6 +124,11 @@ const LEVEL_FIVE_REPAIR_DURATION = LEVEL_FOUR_REPAIR_DURATION;
 const LEVEL_FIVE_REPAIR_AMOUNT = LEVEL_FOUR_REPAIR_AMOUNT;
 const LEVEL_FIVE_FAULT_DAMAGE = LEVEL_FOUR_FAULT_DAMAGE;
 const LEVEL_FIVE_FAULT_DAMAGE_RATE = LEVEL_FOUR_FAULT_DAMAGE_RATE;
+const ORE_DENSITY_VISUALS = Object.freeze({
+  light: Object.freeze({ radius: 9, color: "#f5d992" }),
+  medium: Object.freeze({ radius: 13, color: "#d99742" }),
+  heavy: Object.freeze({ radius: 17, color: "#d66e39" }),
+});
 const FINAL_COMPLETED_STORAGE_KEY = "amberCavern.completed";
 const FINAL_SCORE_STORAGE_KEY = "amberCavern.finalScore";
 
@@ -168,6 +173,20 @@ function saveUnlockedLevel() {
   }
 }
 
+function createOreRun(ores) {
+  const run = ores.map((ore) => ({ ...ore }));
+  for (let index = run.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [run[index], run[swapIndex]] = [run[swapIndex], run[index]];
+  }
+
+  return run.map((ore) => ({
+    ...ore,
+    spawnX: 350 + Math.random() * 580,
+    spawnY: 265 + Math.random() * 50,
+  }));
+}
+
 function loadFinalRecord() {
   try {
     return {
@@ -210,11 +229,13 @@ const game = {
   },
   levelOne: {
     oreIndex: 0,
+    oreRun: [],
     collected: 0,
     mistakes: 0,
   },
   levelThree: {
     oreIndex: 0,
+    oreRun: [],
     collected: 0,
     mistakes: 0,
     missed: 0,
@@ -229,6 +250,7 @@ const game = {
   },
   levelFour: {
     oreIndex: 0,
+    oreRun: [],
     collected: 0,
     mistakes: 0,
     missed: 0,
@@ -244,6 +266,7 @@ const game = {
   },
   levelFive: {
     oreIndex: 0,
+    oreRun: [],
     collected: 0,
     mistakes: 0,
     missed: 0,
@@ -313,6 +336,7 @@ const game = {
 
 function resetLevelOne() {
   game.levelOne.oreIndex = 0;
+  game.levelOne.oreRun = createOreRun(LEVEL_ONE_ORES);
   game.levelOne.collected = 0;
   game.levelOne.mistakes = 0;
   game.centrifuge.selectedNode = 0;
@@ -325,6 +349,7 @@ function resetLevelOne() {
 
 function resetLevelThree() {
   game.levelThree.oreIndex = 0;
+  game.levelThree.oreRun = createOreRun(LEVEL_THREE_ORES);
   game.levelThree.collected = 0;
   game.levelThree.mistakes = 0;
   game.levelThree.missed = 0;
@@ -346,6 +371,7 @@ function resetLevelThree() {
 
 function resetLevelFour() {
   game.levelFour.oreIndex = 0;
+  game.levelFour.oreRun = createOreRun(LEVEL_FOUR_ORES);
   game.levelFour.collected = 0;
   game.levelFour.mistakes = 0;
   game.levelFour.missed = 0;
@@ -370,8 +396,12 @@ function resetLevelFour() {
   game.centrifuge.feedbackKind = "";
 }
 
+function getCurrentLevelOneOre() {
+  return game.levelOne.oreRun[game.levelOne.oreIndex % game.levelOne.oreRun.length];
+}
+
 function getCurrentLevelFourOre() {
-  return LEVEL_FOUR_ORES[game.levelFour.oreIndex % LEVEL_FOUR_ORES.length];
+  return game.levelFour.oreRun[game.levelFour.oreIndex % game.levelFour.oreRun.length];
 }
 
 function recordLevelFourError(kind) {
@@ -516,6 +546,7 @@ function updateLevelFour(deltaTime) {
 function resetLevelFive() {
   const level = game.levelFive;
   level.oreIndex = 0;
+  level.oreRun = createOreRun(LEVEL_FIVE_ORES);
   level.collected = 0;
   level.mistakes = 0;
   level.missed = 0;
@@ -562,7 +593,7 @@ function getLevelFiveStage() {
 }
 
 function getCurrentLevelFiveOre() {
-  return LEVEL_FIVE_ORES[game.levelFive.oreIndex % LEVEL_FIVE_ORES.length];
+  return game.levelFive.oreRun[game.levelFive.oreIndex % game.levelFive.oreRun.length];
 }
 
 function getLevelFiveRequiredNode(ore, stage = getLevelFiveStage()) {
@@ -852,7 +883,7 @@ function advanceLevelThreeOre() {
 }
 
 function getCurrentLevelThreeOre() {
-  return LEVEL_THREE_ORES[game.levelThree.oreIndex % LEVEL_THREE_ORES.length];
+  return game.levelThree.oreRun[game.levelThree.oreIndex % game.levelThree.oreRun.length];
 }
 
 function recordLevelThreeError(kind) {
@@ -945,6 +976,52 @@ function updateLevelThreeHazards(deltaTime) {
 
 function drawLevelThreeHazards() {
   drawResinEffects(game.levelThree);
+}
+
+function drawOreSpawn(ore) {
+  const visual = ORE_DENSITY_VISUALS[ore.density];
+  if (!visual) return;
+
+  const bob = game.reducedMotion ? 0 : Math.sin(game.elapsedTime * 2.8) * 4;
+  const rotation = game.reducedMotion ? 0 : game.elapsedTime * 0.18;
+  const radius = visual.radius;
+  const x = ore.spawnX;
+  const y = ore.spawnY + bob;
+
+  context.save();
+  context.globalAlpha = 0.72;
+  const glow = context.createRadialGradient(x, y, 1, x, y, radius * 2.6);
+  glow.addColorStop(0, `${visual.color}bb`);
+  glow.addColorStop(1, `${visual.color}00`);
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+  context.fill();
+
+  context.translate(x, y);
+  context.rotate(rotation);
+  context.shadowColor = visual.color;
+  context.shadowBlur = 12;
+  context.fillStyle = visual.color;
+  context.beginPath();
+  for (let index = 0; index < 7; index += 1) {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / 7;
+    const pointRadius = radius * (index % 2 === 0 ? 1 : 0.72);
+    const pointX = Math.cos(angle) * pointRadius;
+    const pointY = Math.sin(angle) * pointRadius;
+    if (index === 0) context.moveTo(pointX, pointY);
+    else context.lineTo(pointX, pointY);
+  }
+  context.closePath();
+  context.fill();
+  context.shadowBlur = 0;
+  context.fillStyle = "rgba(255, 242, 198, 0.78)";
+  context.beginPath();
+  context.ellipse(-radius * 0.2, -radius * 0.2, radius * 0.22, radius * 0.48, -0.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  drawText(`${ore.density.toUpperCase()} ORE`, x, y + radius + 16, 8, visual.color, 600);
 }
 
 function drawResinEffects(level) {
@@ -2203,7 +2280,7 @@ function drawPlayingScreen() {
   }
 
   if (game.currentLevel === 1) {
-    const ore = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+    const ore = getCurrentLevelOneOre();
     const requiredDensity = ore.density.toUpperCase();
     drawText("SEPARATE THE INCOMING ORE", 640, 145, 11, "#c0a37b", 600);
     drawText(
@@ -2310,6 +2387,11 @@ function drawPlayingScreen() {
   } else {
     drawText("Select a centrifuge node and density drum.", 640, 151, 12, "#c0a37b");
   }
+
+  if (game.currentLevel === 1) drawOreSpawn(getCurrentLevelOneOre());
+  if (game.currentLevel === 3) drawOreSpawn(getCurrentLevelThreeOre());
+  if (game.currentLevel === 4) drawOreSpawn(getCurrentLevelFourOre());
+  if (game.currentLevel === 5) drawOreSpawn(getCurrentLevelFiveOre());
 
   const nodes = [
     {
@@ -2801,7 +2883,7 @@ function render() {
       oreHud.textContent = `STAGE ${getLevelFiveStage()}/3 · ${game.levelFive.collected}/${LEVEL_FIVE_TARGET} · W${game.levelFive.mistakes} M${game.levelFive.missed}`;
     } else {
       oreHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
-        ? `${LEVEL_ONE_ORES[Math.min(game.levelOne.oreIndex, LEVEL_ONE_TARGET - 1)].name} · ${game.levelOne.collected}/${LEVEL_ONE_TARGET} · ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES} ERRORS`
+        ? `${getCurrentLevelOneOre().name} · ${game.levelOne.collected}/${LEVEL_ONE_TARGET} · ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES} ERRORS`
         : "—";
     }
   }
@@ -3116,7 +3198,7 @@ function activateSelectedDrum() {
   }
 
   if (game.currentLevel === 1) {
-    const ore = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+    const ore = getCurrentLevelOneOre();
     const correctCombination =
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density;
@@ -3131,7 +3213,7 @@ function activateSelectedDrum() {
       if (game.levelOne.collected >= LEVEL_ONE_TARGET) {
         game.completeLevel();
       } else {
-        const nextOre = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+        const nextOre = getCurrentLevelOneOre();
         game.notice = `NEXT ORE: ${nextOre.name}`;
         game.noticeTime = 1.5;
       }
