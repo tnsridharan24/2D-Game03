@@ -1237,6 +1237,66 @@ function drawResinEffects(level) {
   });
 }
 
+function getMachineDamageColor(machine, repairing) {
+  if (repairing) return "#f5c66f";
+  if (machine.malfunctioning || machine.damage >= 70) return "#ff7057";
+  if (machine.damage > 0) return "#dfa24f";
+  return "#c58a42";
+}
+
+function drawMachineDamageEffects(machine, x, y, width, height, machineIndex, repairing) {
+  if (machine.damage <= 0 && !machine.malfunctioning) return;
+
+  const color = getMachineDamageColor(machine, repairing);
+  const severity = machine.malfunctioning ? 1 : machine.damage / 100;
+  const pulse = game.reducedMotion
+    ? 0.5
+    : 0.5 + Math.sin(game.elapsedTime * (machine.malfunctioning ? 12 : 7) + machineIndex) * 0.2;
+
+  context.save();
+  if (machine.malfunctioning || machine.damage >= 70) {
+    context.globalAlpha = machine.malfunctioning ? 0.07 + pulse * 0.11 : 0.035 + pulse * 0.07;
+    roundRectPath(x + 2, y + 2, width - 4, height - 4, 6);
+    context.fillStyle = color;
+    context.fill();
+  }
+
+  context.globalAlpha = machine.malfunctioning || machine.damage >= 70 ? 0.65 + pulse * 0.35 : 0.7;
+  context.strokeStyle = color;
+  context.lineWidth = machine.malfunctioning ? 2.5 : 2;
+  context.shadowColor = color;
+  context.shadowBlur = machine.malfunctioning ? 12 : 5 + severity * 5;
+  roundRectPath(x + 1, y + 1, width - 2, height - 2, 7);
+  context.stroke();
+
+  if (machine.malfunctioning || machine.damage >= 35) {
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = 0.55 + pulse * 0.4;
+    context.strokeStyle = machine.malfunctioning ? "#ff9a65" : "#ffd27a";
+    context.lineWidth = 1.5;
+    context.shadowColor = color;
+    context.shadowBlur = 9;
+    const anchors = [
+      [x + 9, y + 9],
+      [x + width - 9, y + height - 9],
+      [x + 9, y + height - 9],
+    ];
+    anchors.forEach(([sparkX, sparkY], index) => {
+      const phase = game.reducedMotion
+        ? machineIndex + index * 2
+        : game.elapsedTime * (machine.malfunctioning ? 11 : 6) + machineIndex + index * 2;
+      const length = 3 + severity * 5;
+      context.beginPath();
+      context.moveTo(sparkX - Math.cos(phase) * length, sparkY - Math.sin(phase) * length);
+      context.lineTo(sparkX + Math.cos(phase) * length, sparkY + Math.sin(phase) * length);
+      context.moveTo(sparkX - Math.sin(phase) * length * 0.6, sparkY + Math.cos(phase) * length * 0.6);
+      context.lineTo(sparkX + Math.sin(phase) * length * 0.6, sparkY - Math.cos(phase) * length * 0.6);
+      context.stroke();
+    });
+  }
+  context.restore();
+}
+
 function drawLevelFourMachines() {
   const level = game.levelFour;
   const cards = [
@@ -1261,27 +1321,27 @@ function drawLevelFourMachines() {
       : machine.malfunctioning
         ? "MALFUNCTION"
         : machine.damage >= 70
-          ? "STRESSED"
-          : "ONLINE";
-    const statusColor = machine.malfunctioning
-      ? "#ff795e"
-      : repairing
-        ? "#f5c66f"
-        : machine.damage >= 70
-          ? "#e5a84e"
-          : "#a8bd79";
+          ? "CRITICAL DAMAGE"
+          : machine.damage > 0
+            ? "DAMAGED"
+            : "ONLINE";
+    const damageColor = getMachineDamageColor(machine, repairing);
+    const statusColor = machine.damage > 0 || machine.malfunctioning
+      ? damageColor
+      : "#a8bd79";
     const barWidth = 136;
 
     context.save();
     roundRectPath(x, 205, 180, 48, 7);
     context.fillStyle = selected ? "rgba(91, 61, 31, 0.96)" : "rgba(31, 25, 19, 0.94)";
     context.fill();
-    context.strokeStyle = machine.malfunctioning
-      ? "#f0785d"
+    drawMachineDamageEffects(machine, x, 205, 180, 48, machineIndex, repairing);
+    context.strokeStyle = machine.malfunctioning || machine.damage >= 70
+      ? damageColor
       : selected
         ? "#f3bd68"
         : "rgba(209, 157, 85, 0.42)";
-    context.lineWidth = selected || machine.malfunctioning ? 2 : 1;
+    context.lineWidth = selected || machine.malfunctioning || machine.damage >= 70 ? 2 : 1;
     context.stroke();
     drawText(
       `MACHINE ${machine.name}  ·  ${status}`,
@@ -1296,15 +1356,18 @@ function drawLevelFourMachines() {
       x + 90,
       229,
       8,
-      "#cbb08b",
+      machine.damage > 0 ? damageColor : "#cbb08b",
       500,
     );
     roundRectPath(x + 22, 237, barWidth, 7, 3);
     context.fillStyle = "rgba(9, 8, 7, 0.9)";
     context.fill();
     roundRectPath(x + 23, 238, (barWidth - 2) * machine.damage / 100, 5, 2);
-    context.fillStyle = machine.damage >= 70 ? "#d95d49" : "#c58a42";
+    context.fillStyle = damageColor;
+    context.shadowColor = damageColor;
+    context.shadowBlur = machine.damage > 0 ? 5 : 0;
     context.fill();
+    context.shadowBlur = 0;
     if (repairing) {
       roundRectPath(
         x + 23,
@@ -1322,11 +1385,15 @@ function drawLevelFourMachines() {
   level.sparks.forEach((spark) => {
     context.save();
     context.globalAlpha = Math.min(1, spark.life * 2);
-    context.strokeStyle = "#ffc56b";
-    context.lineWidth = 2;
+    context.strokeStyle = "#fff0b8";
+    context.lineWidth = 2.5;
+    context.shadowColor = "#ff9e43";
+    context.shadowBlur = 12;
     context.beginPath();
     context.moveTo(spark.x - 3, spark.y + 3);
     context.lineTo(spark.x + 3, spark.y - 3);
+    context.moveTo(spark.x - 2, spark.y - 3);
+    context.lineTo(spark.x + 2, spark.y + 3);
     context.stroke();
     context.restore();
   });
@@ -1356,35 +1423,45 @@ function drawLevelFiveMachines() {
       : machine.malfunctioning
         ? "MALFUNCTION"
         : machine.damage >= 70
-          ? "STRESSED"
-          : "ONLINE";
-    const statusColor = machine.malfunctioning
-      ? "#ff795e"
-      : repairing
-        ? "#f5c66f"
-        : machine.damage >= 70
-          ? "#e5a84e"
-          : "#a8bd79";
+          ? "CRITICAL DAMAGE"
+          : machine.damage > 0
+            ? "DAMAGED"
+            : "ONLINE";
+    const damageColor = getMachineDamageColor(machine, repairing);
+    const statusColor = machine.damage > 0 || machine.malfunctioning
+      ? damageColor
+      : "#a8bd79";
 
     context.save();
     roundRectPath(x, 214, 180, 48, 7);
     context.fillStyle = selected ? "rgba(91, 61, 31, 0.96)" : "rgba(31, 25, 19, 0.94)";
     context.fill();
-    context.strokeStyle = machine.malfunctioning
-      ? "#f0785d"
+    drawMachineDamageEffects(machine, x, 214, 180, 48, machineIndex, repairing);
+    context.strokeStyle = machine.malfunctioning || machine.damage >= 70
+      ? damageColor
       : selected
         ? "#f3bd68"
         : "rgba(209, 157, 85, 0.42)";
-    context.lineWidth = selected || machine.malfunctioning ? 2 : 1;
+    context.lineWidth = selected || machine.malfunctioning || machine.damage >= 70 ? 2 : 1;
     context.stroke();
     drawText(`MACHINE ${machine.name} · ${status}`, x + 90, 225, 9, statusColor, 700);
-    drawText(`${Math.round(machine.damage)}% DAMAGE`, x + 90, 238, 8, "#cbb08b", 500);
+    drawText(
+      `${Math.round(machine.damage)}% DAMAGE`,
+      x + 90,
+      238,
+      8,
+      machine.damage > 0 ? damageColor : "#cbb08b",
+      500,
+    );
     roundRectPath(x + 22, 246, 136, 7, 3);
     context.fillStyle = "rgba(9, 8, 7, 0.9)";
     context.fill();
     roundRectPath(x + 23, 247, 134 * machine.damage / 100, 5, 2);
-    context.fillStyle = machine.damage >= 70 ? "#d95d49" : "#c58a42";
+    context.fillStyle = damageColor;
+    context.shadowColor = damageColor;
+    context.shadowBlur = machine.damage > 0 ? 5 : 0;
     context.fill();
+    context.shadowBlur = 0;
     if (repairing) {
       roundRectPath(
         x + 23,
@@ -1402,11 +1479,15 @@ function drawLevelFiveMachines() {
   level.sparks.forEach((spark) => {
     context.save();
     context.globalAlpha = Math.min(1, spark.life * 2);
-    context.strokeStyle = "#ffc56b";
-    context.lineWidth = 2;
+    context.strokeStyle = "#fff0b8";
+    context.lineWidth = 2.5;
+    context.shadowColor = "#ff9e43";
+    context.shadowBlur = 12;
     context.beginPath();
     context.moveTo(spark.x - 3, spark.y + 3);
     context.lineTo(spark.x + 3, spark.y - 3);
+    context.moveTo(spark.x - 2, spark.y - 3);
+    context.lineTo(spark.x + 2, spark.y + 3);
     context.stroke();
     context.restore();
   });
