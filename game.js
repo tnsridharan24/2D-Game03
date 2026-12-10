@@ -191,6 +191,21 @@ function startOreAnimation() {
   game.oreAnimationStartedAt = game.elapsedTime;
 }
 
+function clearCentrifugeActivation() {
+  game.centrifuge.activationStartedAt = -Infinity;
+  game.centrifuge.activationNode = 0;
+  game.centrifuge.activationDrum = null;
+  game.centrifuge.activationResult = "";
+}
+
+function triggerCentrifugeActivation(result) {
+  const centrifuge = game.centrifuge;
+  centrifuge.activationStartedAt = game.elapsedTime;
+  centrifuge.activationNode = centrifuge.selectedNode;
+  centrifuge.activationDrum = centrifuge.selectedDrum;
+  centrifuge.activationResult = result;
+}
+
 function loadFinalRecord() {
   try {
     return {
@@ -228,6 +243,10 @@ const game = {
     selectedNode: 0,
     selectedDrum: null,
     activationCooldown: 0,
+    activationStartedAt: -Infinity,
+    activationNode: 0,
+    activationDrum: null,
+    activationResult: "",
     feedbackTime: 0,
     feedbackText: "",
     feedbackKind: "",
@@ -349,6 +368,7 @@ function resetLevelOne() {
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
+  clearCentrifugeActivation();
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
@@ -373,6 +393,7 @@ function resetLevelThree() {
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
+  clearCentrifugeActivation();
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
@@ -402,6 +423,7 @@ function resetLevelFour() {
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
+  clearCentrifugeActivation();
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
@@ -597,6 +619,7 @@ function resetLevelFive() {
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
+  clearCentrifugeActivation();
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
@@ -2341,6 +2364,78 @@ function drawIntroScreen() {
   context.restore();
 }
 
+function getCentrifugeActivationProgress() {
+  const age = game.elapsedTime - game.centrifuge.activationStartedAt;
+  return age >= 0 && age < 0.8 ? age / 0.8 : null;
+}
+
+function getCentrifugeActivationColor() {
+  if (game.centrifuge.activationResult === "correct") return "#a7d36f";
+  if (game.centrifuge.activationResult === "incorrect") return "#e77860";
+  if (game.centrifuge.activationResult === "blocked") return "#f5c66f";
+  return "#ffd58a";
+}
+
+function drawCentrifugeRotor(node, index) {
+  const selected = game.centrifuge.selectedNode === index;
+  const activationProgress = getCentrifugeActivationProgress();
+  const activated = activationProgress !== null
+    && game.centrifuge.activationNode === index;
+  const spinEase = activated
+    ? 1 - (1 - activationProgress) ** 3
+    : 0;
+  const idleRotation = game.reducedMotion
+    ? 0
+    : game.elapsedTime * (selected ? 0.72 : 0.24);
+  const activationTurns = game.reducedMotion ? 1 : 2;
+  const rotation = idleRotation + spinEase * activationTurns * Math.PI * 2;
+  const rotorColor = activated
+    ? getCentrifugeActivationColor()
+    : selected ? "#f0c875" : "#c29455";
+
+  context.save();
+  context.translate(node.x, node.y);
+  context.rotate(rotation);
+  context.globalAlpha = selected ? 0.96 : 0.74;
+  context.fillStyle = rotorColor;
+  context.strokeStyle = "rgba(255, 227, 169, 0.72)";
+  context.lineWidth = 1;
+
+  for (let blade = 0; blade < 3; blade += 1) {
+    context.save();
+    context.rotate(blade * Math.PI * 2 / 3);
+    context.beginPath();
+    context.moveTo(4, -3);
+    context.lineTo(15, -5);
+    context.lineTo(21, 0);
+    context.lineTo(15, 5);
+    context.lineTo(4, 3);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  context.globalAlpha = 1;
+  context.fillStyle = "#f8dfa9";
+  context.beginPath();
+  context.arc(0, 0, 4, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  if (activated) {
+    const radius = 30 + (game.reducedMotion ? 0 : activationProgress * 48);
+    context.save();
+    context.globalAlpha = (1 - activationProgress) * 0.85;
+    context.strokeStyle = getCentrifugeActivationColor();
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(node.x, node.y, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+}
+
 function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
@@ -2542,6 +2637,7 @@ function drawPlayingScreen() {
     context.strokeStyle = selected ? "#ffe1a2" : "#9d7a50";
     context.stroke();
     context.restore();
+    drawCentrifugeRotor(node, index);
     drawText(node.label, node.x, node.y + 78, 10, selected ? "#f2c778" : "#b79b76", 600);
   });
 
@@ -2654,21 +2750,34 @@ function drawPlayingScreen() {
     }
   }
 
-  if (game.centrifuge.feedbackTime > 0) {
+  const activationProgress = getCentrifugeActivationProgress();
+  const selectedDrum = drums.find((drum) => drum.id === game.centrifuge.selectedDrum);
+  const activatingSelectedDrum = activationProgress !== null
+    && selectedDrum
+    && game.centrifuge.activationDrum === selectedDrum.id;
+  if (game.centrifuge.feedbackTime > 0 || activatingSelectedDrum) {
     const pulse = 0.4 + Math.sin(game.elapsedTime * 12) * 0.18;
     context.save();
-    context.globalAlpha = pulse;
-    context.strokeStyle = recentDensityFeedback
-      ? recentDensityFeedback.matches ? "#a7d36f" : "#e77860"
-      : game.centrifuge.feedbackKind === "correct"
-        ? "#a7d36f"
-        : game.centrifuge.feedbackKind === "incorrect"
-          ? "#e77860"
-          : "#ffd58a";
+    context.globalAlpha = activatingSelectedDrum ? 1 - activationProgress : pulse;
+    context.strokeStyle = activatingSelectedDrum
+      ? getCentrifugeActivationColor()
+      : recentDensityFeedback
+        ? recentDensityFeedback.matches ? "#a7d36f" : "#e77860"
+        : game.centrifuge.feedbackKind === "correct"
+          ? "#a7d36f"
+          : game.centrifuge.feedbackKind === "incorrect"
+            ? "#e77860"
+            : "#ffd58a";
     context.lineWidth = 4;
-    const selectedDrum = drums.find((drum) => drum.id === game.centrifuge.selectedDrum);
     if (selectedDrum) {
-      roundRectPath(selectedDrum.x - 6, selectedDrum.y - 6, selectedDrum.width + 12, selectedDrum.height + 12, 13);
+      const expansion = activatingSelectedDrum ? 6 + activationProgress * 12 : 6;
+      roundRectPath(
+        selectedDrum.x - expansion,
+        selectedDrum.y - expansion,
+        selectedDrum.width + expansion * 2,
+        selectedDrum.height + expansion * 2,
+        13,
+      );
       context.stroke();
     }
     context.restore();
@@ -3198,6 +3307,7 @@ function activateSelectedDrum() {
     const machineIndex = level.selectedMachine;
     const machine = level.machines[machineIndex];
     if (machine.malfunctioning || level.repairMachineIndex === machineIndex) {
+      triggerCentrifugeActivation("blocked");
       game.centrifuge.activationCooldown = 0.55;
       level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
       level.warningTime = 1.5;
@@ -3209,6 +3319,7 @@ function activateSelectedDrum() {
     const level = game.levelFive;
     const machine = level.machines[level.selectedMachine];
     if (machine.malfunctioning || level.repairMachineIndex === level.selectedMachine) {
+      triggerCentrifugeActivation("blocked");
       game.centrifuge.activationCooldown = 0.55;
       level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
       level.warningTime = 1.5;
@@ -3217,6 +3328,7 @@ function activateSelectedDrum() {
     }
   }
   if (!game.centrifuge.selectedDrum) {
+    triggerCentrifugeActivation("incorrect");
     const ore = getCurrentOreForDensityFeedback();
     if (ore) {
       setDensityFeedback(ore, null, false);
@@ -3271,6 +3383,7 @@ function activateSelectedDrum() {
       game.centrifuge.selectedNode === requiredNode
       && game.centrifuge.selectedDrum === ore.density
       && (stage !== 3 || level.selectedMachine === ore.machine);
+    triggerCentrifugeActivation(correctCombination ? "correct" : "incorrect");
     setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
@@ -3312,6 +3425,7 @@ function activateSelectedDrum() {
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density
       && level.selectedMachine === ore.machine;
+    triggerCentrifugeActivation(correctCombination ? "correct" : "incorrect");
     setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
@@ -3347,6 +3461,7 @@ function activateSelectedDrum() {
     const correctCombination =
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density;
+    triggerCentrifugeActivation(correctCombination ? "correct" : "incorrect");
     setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
@@ -3382,6 +3497,7 @@ function activateSelectedDrum() {
     const correctCombination =
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density;
+    triggerCentrifugeActivation(correctCombination ? "correct" : "incorrect");
     setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
@@ -3418,6 +3534,7 @@ function activateSelectedDrum() {
 
   const drumLabel = game.centrifuge.selectedDrum.toUpperCase();
   const nodeLabel = ["A", "B", "C"][game.centrifuge.selectedNode];
+  triggerCentrifugeActivation("neutral");
   game.centrifuge.feedbackKind = "";
   game.centrifuge.feedbackText = `${drumLabel} DRUM ACTIVATED AT NODE ${nodeLabel}`;
   playUiSound(760);
