@@ -187,6 +187,10 @@ function createOreRun(ores) {
   }));
 }
 
+function startOreAnimation() {
+  game.oreAnimationStartedAt = game.elapsedTime;
+}
+
 function loadFinalRecord() {
   try {
     return {
@@ -213,6 +217,7 @@ const game = {
   animationFrameId: null,
   currentLevel: 1,
   unlockedLevel: loadUnlockedLevel(),
+  oreAnimationStartedAt: 0,
   soundEnabled: true,
   reducedMotion: false,
   activeDialog: null,
@@ -337,6 +342,7 @@ const game = {
 function resetLevelOne() {
   game.levelOne.oreIndex = 0;
   game.levelOne.oreRun = createOreRun(LEVEL_ONE_ORES);
+  startOreAnimation();
   game.levelOne.collected = 0;
   game.levelOne.mistakes = 0;
   game.centrifuge.selectedNode = 0;
@@ -350,6 +356,7 @@ function resetLevelOne() {
 function resetLevelThree() {
   game.levelThree.oreIndex = 0;
   game.levelThree.oreRun = createOreRun(LEVEL_THREE_ORES);
+  startOreAnimation();
   game.levelThree.collected = 0;
   game.levelThree.mistakes = 0;
   game.levelThree.missed = 0;
@@ -372,6 +379,7 @@ function resetLevelThree() {
 function resetLevelFour() {
   game.levelFour.oreIndex = 0;
   game.levelFour.oreRun = createOreRun(LEVEL_FOUR_ORES);
+  startOreAnimation();
   game.levelFour.collected = 0;
   game.levelFour.mistakes = 0;
   game.levelFour.missed = 0;
@@ -536,6 +544,7 @@ function updateLevelFour(deltaTime) {
     recordLevelFourError("missed");
     if (game.state === GAME_STATES.PLAYING) {
       level.oreIndex += 1;
+      startOreAnimation();
       level.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
       level.warningText = "ORE MISSED · A NEW ORE IS INCOMING";
       level.warningTime = 1.6;
@@ -547,6 +556,7 @@ function resetLevelFive() {
   const level = game.levelFive;
   level.oreIndex = 0;
   level.oreRun = createOreRun(LEVEL_FIVE_ORES);
+  startOreAnimation();
   level.collected = 0;
   level.mistakes = 0;
   level.missed = 0;
@@ -617,6 +627,7 @@ function advanceLevelFiveConveyor(stage) {
   level.stageTwoActivations += 1;
   if (level.stageTwoActivations % 3 === 0) {
     level.conveyorDirection *= -1;
+    startOreAnimation();
     level.warningText = `CONVEYOR REVERSED · ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"}`;
     level.warningTime = 1.5;
   }
@@ -660,6 +671,7 @@ function completeLevelFive() {
 function advanceLevelFiveOre() {
   game.levelFive.oreIndex += 1;
   game.levelFive.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
+  startOreAnimation();
 }
 
 function recordLevelFiveMistake(kind) {
@@ -880,6 +892,7 @@ function updateLevelFive(deltaTime) {
 function advanceLevelThreeOre() {
   game.levelThree.oreIndex += 1;
   game.levelThree.oreTimeRemaining = LEVEL_THREE_ORE_TIME_LIMIT;
+  startOreAnimation();
 }
 
 function getCurrentLevelThreeOre() {
@@ -982,14 +995,39 @@ function drawOreSpawn(ore) {
   const visual = ORE_DENSITY_VISUALS[ore.density];
   if (!visual) return;
 
-  const bob = game.reducedMotion ? 0 : Math.sin(game.elapsedTime * 2.8) * 4;
+  const target = getOreSpawnTarget(ore);
+  const elapsed = Math.max(0, game.elapsedTime - game.oreAnimationStartedAt);
+  const progress = Math.min(1, elapsed / 1.2);
+  const easedProgress = 1 - (1 - progress) ** 3;
+  const travelArc = Math.sin(progress * Math.PI) * 42;
+  const bob = progress === 1 && !game.reducedMotion
+    ? Math.sin(game.elapsedTime * 2.8) * 4
+    : 0;
   const rotation = game.reducedMotion ? 0 : game.elapsedTime * 0.18;
-  const radius = visual.radius;
-  const x = ore.spawnX;
-  const y = ore.spawnY + bob;
+  const radius = visual.radius * (0.65 + easedProgress * 0.35);
+  const x = ore.spawnX + (target.x - ore.spawnX) * easedProgress;
+  const y = ore.spawnY + (target.y - ore.spawnY) * easedProgress - travelArc + bob;
+
+  if (progress < 1) {
+    for (let index = 1; index <= 3; index += 1) {
+      const trailProgress = Math.max(0, progress - index * 0.055);
+      const trailEase = 1 - (1 - trailProgress) ** 3;
+      const trailX = ore.spawnX + (target.x - ore.spawnX) * trailEase;
+      const trailY = ore.spawnY
+        + (target.y - ore.spawnY) * trailEase
+        - Math.sin(trailProgress * Math.PI) * 42;
+      context.save();
+      context.globalAlpha = (1 - progress) * (0.2 - index * 0.04);
+      context.fillStyle = visual.color;
+      context.beginPath();
+      context.arc(trailX, trailY, visual.radius * (0.62 - index * 0.1), 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
 
   context.save();
-  context.globalAlpha = 0.72;
+  context.globalAlpha = 0.35 + easedProgress * 0.65;
   const glow = context.createRadialGradient(x, y, 1, x, y, radius * 2.6);
   glow.addColorStop(0, `${visual.color}bb`);
   glow.addColorStop(1, `${visual.color}00`);
@@ -1022,6 +1060,17 @@ function drawOreSpawn(ore) {
   context.restore();
 
   drawText(`${ore.density.toUpperCase()} ORE`, x, y + radius + 16, 8, visual.color, 600);
+}
+
+function getOreSpawnTarget(ore) {
+  const node = game.currentLevel === 5
+    ? getLevelFiveRequiredNode(ore)
+    : ore.node;
+  const nodeX = game.currentLevel === 5 ? [400, 880, 640][node] : [410, 640, 640][node];
+  const nodeY = game.currentLevel === 5
+    ? [350, 350, 440][node]
+    : game.currentLevel === 4 ? 330 : 300;
+  return { x: nodeX, y: nodeY - 42 };
 }
 
 function drawResinEffects(level) {
@@ -2945,6 +2994,7 @@ function update(deltaTime) {
 
   if (game.state === GAME_STATES.INTRO && game.stateTime >= INTRO_DURATION) {
     game.setState(GAME_STATES.PLAYING);
+    startOreAnimation();
   }
 }
 
@@ -3100,6 +3150,7 @@ function activateSelectedDrum() {
     if (correctCombination) {
       level.collected += 1;
       level.oreIndex += 1;
+      startOreAnimation();
       level.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
       level.resinPressure = Math.max(0, level.resinPressure - 5);
       game.centrifuge.feedbackKind = "correct";
@@ -3139,6 +3190,7 @@ function activateSelectedDrum() {
     if (correctCombination) {
       level.collected += 1;
       level.oreIndex += 1;
+      startOreAnimation();
       level.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
       game.centrifuge.feedbackKind = "correct";
       game.centrifuge.feedbackText = `ORE PROCESSED BY MACHINE ${machine.name}`;
@@ -3206,6 +3258,7 @@ function activateSelectedDrum() {
     if (correctCombination) {
       game.levelOne.collected += 1;
       game.levelOne.oreIndex += 1;
+      startOreAnimation();
       game.centrifuge.feedbackKind = "correct";
       game.centrifuge.feedbackText = `CORRECT · ${ore.name.toUpperCase()} COLLECTED`;
       playUiSound(760);
