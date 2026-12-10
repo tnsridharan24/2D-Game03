@@ -269,6 +269,7 @@ const game = {
     resinSpawnTimer: 1.8,
     resinDrops: [],
     resinParticles: [],
+    resinImpacts: [],
     hitFlashTime: 0,
     feedbackText: "",
     feedbackTime: 0,
@@ -301,6 +302,7 @@ const game = {
     resinSpawnTimer: 1.8,
     resinDrops: [],
     resinParticles: [],
+    resinImpacts: [],
     hitFlashTime: 0,
     stageTwoActivations: 0,
     conveyorDirection: 1,
@@ -388,6 +390,7 @@ function resetLevelThree() {
   game.levelThree.resinSpawnTimer = 1.8;
   game.levelThree.resinDrops = [];
   game.levelThree.resinParticles = [];
+  game.levelThree.resinImpacts = [];
   game.levelThree.hitFlashTime = 0;
   game.levelThree.feedbackText = "";
   game.levelThree.feedbackTime = 0;
@@ -593,6 +596,7 @@ function resetLevelFive() {
   level.resinSpawnTimer = 1.8;
   level.resinDrops = [];
   level.resinParticles = [];
+  level.resinImpacts = [];
   level.hitFlashTime = 0;
   level.stageTwoActivations = 0;
   level.conveyorDirection = 1;
@@ -777,6 +781,36 @@ function beginLevelFiveRepair() {
   addLevelFiveSparks(machineIndex, 8);
 }
 
+function emitResinTrail(level, drop, deltaTime) {
+  if (game.reducedMotion) return;
+
+  drop.trailTimer -= deltaTime;
+  if (drop.trailTimer > 0) return;
+
+  const phase = drop.sway;
+  drop.trailTimer = 0.065;
+  level.resinParticles.push({
+    x: drop.x + Math.sin(phase * 1.7) * drop.radius * 0.25,
+    y: drop.y - drop.radius * 0.55,
+    vx: Math.sin(phase * 2.1) * 12,
+    vy: -18 - Math.cos(phase * 1.3) * 8,
+    life: 0.28 + (Math.sin(phase) + 1) * 0.05,
+    size: 1.2 + (Math.cos(phase * 1.4) + 1) * 0.55,
+    kind: "trail",
+  });
+}
+
+function addResinImpactEffect(level, x, y) {
+  level.resinImpacts.push({ x, y, age: 0, duration: 0.5 });
+}
+
+function updateResinImpactEffects(level, deltaTime) {
+  level.resinImpacts = level.resinImpacts.filter((impact) => {
+    impact.age += deltaTime;
+    return impact.age < impact.duration;
+  });
+}
+
 function impactLevelFiveResin(x, y) {
   const level = game.levelFive;
   level.resinPressure = Math.min(
@@ -800,8 +834,10 @@ function impactLevelFiveResin(x, y) {
       vy: Math.sin(angle) * speed - 35,
       life: 0.7 + Math.random() * 0.45,
       size: 2 + Math.random() * 4,
+      kind: "impact",
     };
   }));
+  addResinImpactEffect(level, x, y);
   playUiSound(170);
   if (level.coreStability <= 0 || level.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE) {
     level.warningText = level.coreStability <= 0
@@ -831,6 +867,7 @@ function updateLevelFive(deltaTime) {
         speed: 105 + Math.random() * 55,
         sway: Math.random() * Math.PI * 2,
         swaySpeed: 1.2 + Math.random() * 1.4,
+        trailTimer: 0.04,
       });
       level.resinSpawnTimer = 1.5 + Math.random() * 1.5;
     }
@@ -840,6 +877,7 @@ function updateLevelFive(deltaTime) {
       drop.y += drop.speed * deltaTime;
       drop.sway += drop.swaySpeed * deltaTime;
       drop.x += Math.sin(drop.sway) * 22 * deltaTime;
+      emitResinTrail(level, drop, deltaTime);
       const nodeX = [400, 880, 640][game.centrifuge.selectedNode];
       const nodeY = [350, 350, 440][game.centrifuge.selectedNode];
       const dx = drop.x - nodeX;
@@ -860,6 +898,7 @@ function updateLevelFive(deltaTime) {
       particle.life -= deltaTime;
       return particle.life > 0;
     });
+    updateResinImpactEffects(level, deltaTime);
 
     level.breakdownTimer -= deltaTime;
     if (level.breakdownTimer <= 0) {
@@ -979,8 +1018,10 @@ function createResinImpact(x, y) {
       vy: Math.sin(angle) * speed - 35,
       life: 0.7 + Math.random() * 0.45,
       size: 2 + Math.random() * 4,
+      kind: "impact",
     };
   }));
+  addResinImpactEffect(level, x, y);
   playUiSound(180);
 
   if (level.resinPressure >= LEVEL_THREE_CRITICAL_PRESSURE) {
@@ -1002,6 +1043,7 @@ function updateLevelThreeHazards(deltaTime) {
       speed: 105 + Math.random() * 55,
       sway: Math.random() * Math.PI * 2,
       swaySpeed: 1.2 + Math.random() * 1.4,
+      trailTimer: 0.04,
     });
     level.resinSpawnTimer = 1.6 + Math.random() * 1.5;
   }
@@ -1013,6 +1055,7 @@ function updateLevelThreeHazards(deltaTime) {
     drop.y += drop.speed * deltaTime;
     drop.sway += drop.swaySpeed * deltaTime;
     drop.x += Math.sin(drop.sway) * 22 * deltaTime;
+    emitResinTrail(level, drop, deltaTime);
     const dx = drop.x - nodeX;
     const dy = drop.y - nodeY;
     const collisionRadius = 48 + drop.radius;
@@ -1030,6 +1073,7 @@ function updateLevelThreeHazards(deltaTime) {
     particle.life -= deltaTime;
     return particle.life > 0;
   });
+  updateResinImpactEffects(level, deltaTime);
   level.hitFlashTime = Math.max(0, level.hitFlashTime - deltaTime);
   level.feedbackTime = Math.max(0, level.feedbackTime - deltaTime);
   if (level.feedbackTime === 0) level.feedbackText = "";
@@ -1122,6 +1166,34 @@ function getOreSpawnTarget(ore) {
 }
 
 function drawResinEffects(level) {
+  level.resinImpacts.forEach((impact) => {
+    const progress = game.reducedMotion ? 0.55 : impact.age / impact.duration;
+    const easedProgress = 1 - (1 - progress) ** 2;
+    const alpha = game.reducedMotion ? 0.7 : 1 - progress;
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = alpha;
+    context.strokeStyle = "#ffd27d";
+    context.lineWidth = 3 * alpha;
+    context.beginPath();
+    context.ellipse(
+      impact.x,
+      impact.y,
+      10 + easedProgress * 38,
+      5 + easedProgress * 18,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    context.stroke();
+    context.strokeStyle = "#fff0bc";
+    context.lineWidth = 1.5 * alpha;
+    context.beginPath();
+    context.arc(impact.x, impact.y, 5 + easedProgress * 22, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  });
+
   level.resinDrops.forEach((drop) => {
     context.save();
     const glow = context.createRadialGradient(
@@ -1155,7 +1227,9 @@ function drawResinEffects(level) {
   level.resinParticles.forEach((particle) => {
     context.save();
     context.globalAlpha = Math.min(1, particle.life * 1.5);
-    context.fillStyle = "#ffc66b";
+    context.fillStyle = particle.kind === "trail" ? "#fff0b8" : "#ffc66b";
+    context.shadowColor = particle.kind === "trail" ? "#ffd46f" : "#ff9d3d";
+    context.shadowBlur = particle.kind === "trail" ? 9 : 14;
     context.beginPath();
     context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
     context.fill();
@@ -2516,11 +2590,9 @@ function drawLevelFiveConveyor() {
 function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
-  if (game.currentLevel === 3) drawLevelThreeHazards();
   if (game.currentLevel === 5) {
     drawAmberCore();
     if (getLevelFiveStage() === 2) drawLevelFiveConveyor();
-    if (getLevelFiveStage() === 3) drawResinEffects(game.levelFive);
   }
 
   if (game.currentLevel === 1) {
@@ -2826,6 +2898,11 @@ function drawPlayingScreen() {
       context.stroke();
       drawText(densityMessage, 640, 583, 12, densityColor, 700);
     }
+  }
+
+  if (game.currentLevel === 3) drawLevelThreeHazards();
+  if (game.currentLevel === 5 && getLevelFiveStage() === 3) {
+    drawResinEffects(game.levelFive);
   }
 
   const activationProgress = getCentrifugeActivationProgress();
