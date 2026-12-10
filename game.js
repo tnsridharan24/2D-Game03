@@ -268,6 +268,7 @@ const game = {
   state: GAME_STATES.MENU,
   elapsedTime: 0,
   stateTime: 0,
+  runElapsedTime: 0,
   lastFrameTime: 0,
   animationFrameId: null,
   currentLevel: 1,
@@ -297,6 +298,9 @@ const game = {
     oreRun: [],
     collected: 0,
     mistakes: 0,
+    runTime: 0,
+    finalScore: 0,
+    scoreBreakdown: null,
   },
   levelThree: {
     oreIndex: 0,
@@ -304,6 +308,9 @@ const game = {
     collected: 0,
     mistakes: 0,
     missed: 0,
+    runTime: 0,
+    finalScore: 0,
+    scoreBreakdown: null,
     oreTimeRemaining: LEVEL_THREE_ORE_TIME_LIMIT,
     resinPressure: LEVEL_THREE_START_PRESSURE,
     resinSpawnTimer: 1.8,
@@ -320,6 +327,9 @@ const game = {
     collected: 0,
     mistakes: 0,
     missed: 0,
+    runTime: 0,
+    finalScore: 0,
+    scoreBreakdown: null,
     oreTimeRemaining: LEVEL_FOUR_ORE_TIME_LIMIT,
     selectedMachine: 0,
     machines: [],
@@ -336,6 +346,8 @@ const game = {
     collected: 0,
     mistakes: 0,
     missed: 0,
+    runTime: 0,
+    scoreBreakdown: null,
     oreTimeRemaining: LEVEL_FIVE_ORE_TIME_LIMIT,
     coreStability: 100,
     resinPressure: LEVEL_FIVE_START_PRESSURE,
@@ -386,6 +398,7 @@ const game = {
   completeLevel() {
     if (this.state !== GAME_STATES.PLAYING) return false;
 
+    finalizeCurrentRun(true);
     this.unlockedLevel = Math.min(
       LEVELS.length,
       Math.max(this.unlockedLevel, this.currentLevel + 1),
@@ -398,10 +411,61 @@ const game = {
 
   failLevel() {
     if (this.state !== GAME_STATES.PLAYING) return false;
+    finalizeCurrentRun(false);
     this.setState(GAME_STATES.GAME_OVER);
     return true;
   },
 };
+
+function getCurrentRunRecord() {
+  switch (game.currentLevel) {
+    case 1:
+      return { level: game.levelOne, target: LEVEL_ONE_TARGET };
+    case 3:
+      return { level: game.levelThree, target: LEVEL_THREE_TARGET };
+    case 4:
+      return { level: game.levelFour, target: LEVEL_FOUR_TARGET };
+    case 5:
+      return { level: game.levelFive, target: LEVEL_FIVE_TARGET };
+    default:
+      return null;
+  }
+}
+
+function resetRunStats(level) {
+  game.runElapsedTime = 0;
+  level.runTime = 0;
+  level.finalScore = 0;
+  level.scoreBreakdown = null;
+}
+
+function finalizeCurrentRun(completed) {
+  const record = getCurrentRunRecord();
+  if (!record) return;
+
+  const { level } = record;
+  level.runTime = Math.max(0, game.runElapsedTime);
+  const orePoints = level.collected * 100;
+  const timeBonus = completed
+    ? Math.round(1000 / (1 + level.runTime / 60))
+    : 0;
+  const stabilityBonus = game.currentLevel === 5
+    ? Math.round(level.coreStability * 8)
+    : 0;
+  const penalties = level.mistakes * 40 + (level.missed || 0) * 30;
+  level.scoreBreakdown = { orePoints, timeBonus, stabilityBonus, penalties };
+  level.finalScore = Math.max(
+    0,
+    orePoints + timeBonus + stabilityBonus - penalties,
+  );
+}
+
+function formatRunTime(seconds) {
+  const totalSeconds = Math.floor(Math.max(0, seconds));
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${remainingSeconds}`;
+}
 
 function resetLevelOne() {
   game.levelOne.oreIndex = 0;
@@ -409,6 +473,7 @@ function resetLevelOne() {
   startOreAnimation();
   game.levelOne.collected = 0;
   game.levelOne.mistakes = 0;
+  resetRunStats(game.levelOne);
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
@@ -426,6 +491,7 @@ function resetLevelThree() {
   game.levelThree.collected = 0;
   game.levelThree.mistakes = 0;
   game.levelThree.missed = 0;
+  resetRunStats(game.levelThree);
   game.levelThree.oreTimeRemaining = LEVEL_THREE_ORE_TIME_LIMIT;
   game.levelThree.resinPressure = LEVEL_THREE_START_PRESSURE;
   game.levelThree.resinSpawnTimer = 1.8;
@@ -452,6 +518,7 @@ function resetLevelFour() {
   game.levelFour.collected = 0;
   game.levelFour.mistakes = 0;
   game.levelFour.missed = 0;
+  resetRunStats(game.levelFour);
   game.levelFour.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
   game.levelFour.selectedMachine = 0;
   game.levelFour.machines = ["A", "B", "C"].map((name) => ({
@@ -632,6 +699,7 @@ function resetLevelFive() {
   level.collected = 0;
   level.mistakes = 0;
   level.missed = 0;
+  resetRunStats(level);
   level.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
   level.coreStability = 100;
   level.resinPressure = LEVEL_FIVE_START_PRESSURE;
@@ -661,7 +729,6 @@ function resetLevelFive() {
     alpha: 0.25 + Math.random() * 0.65,
   }));
   level.extractionTime = 0;
-  level.finalScore = 0;
   level.warningText = "";
   level.warningTime = 0;
   game.centrifuge.selectedNode = 0;
@@ -727,13 +794,6 @@ function saveFinalCompletion(score) {
 
 function completeLevelFive() {
   const level = game.levelFive;
-  level.finalScore = Math.max(
-    0,
-    level.collected * 100
-      + Math.round(level.coreStability * 8)
-      - level.mistakes * 40
-      - level.missed * 30,
-  );
   level.extractionTime = 0;
   level.sparks = [];
   level.sparks.push(...Array.from({ length: 72 }, () => ({
