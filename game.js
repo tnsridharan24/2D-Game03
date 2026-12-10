@@ -1297,6 +1297,58 @@ function drawMachineDamageEffects(machine, x, y, width, height, machineIndex, re
   context.restore();
 }
 
+function drawMachineRepairFeedback(level, repairDuration, centerY) {
+  const isRepairing = level.repairMachineIndex !== null;
+  const isRepairComplete = !isRepairing
+    && level.warningTime > 0
+    && level.warningText.indexOf(" REPAIRED") !== -1;
+  if (!isRepairing && !isRepairComplete) return false;
+
+  const color = isRepairing ? "#f5c66f" : "#b8df8b";
+  const pulse = game.reducedMotion
+    ? 0.8
+    : 0.7 + Math.sin(game.elapsedTime * 8) * 0.1;
+  context.save();
+  roundRectPath(430, centerY - 15, 420, 32, 7);
+  context.fillStyle = isRepairing
+    ? "rgba(68, 47, 24, 0.94)"
+    : `rgba(49, 67, 35, ${pulse})`;
+  context.fill();
+  context.strokeStyle = color;
+  context.lineWidth = 1.5;
+  context.shadowColor = color;
+  context.shadowBlur = 10;
+  context.stroke();
+  context.shadowBlur = 0;
+
+  if (isRepairing) {
+    const machine = level.machines[level.repairMachineIndex];
+    const progress = Math.max(0, Math.min(1, level.repairProgress / repairDuration));
+    const percent = Math.floor(progress * 100);
+    drawText(
+      `REPAIRING MACHINE ${machine.name} · ${percent}%`,
+      640,
+      centerY - 3,
+      11,
+      color,
+      700,
+    );
+    roundRectPath(480, centerY + 6, 320, 5, 3);
+    context.fillStyle = "rgba(9, 8, 7, 0.9)";
+    context.fill();
+    roundRectPath(482, centerY + 7, 316 * progress, 3, 2);
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 7;
+    context.fill();
+  } else {
+    const machineName = level.warningText.replace(" REPAIRED", "");
+    drawText(`REPAIR COMPLETE · ${machineName}`, 640, centerY + 1, 11, color, 700);
+  }
+  context.restore();
+  return true;
+}
+
 function drawLevelFourMachines() {
   const level = game.levelFour;
   const cards = [
@@ -1316,8 +1368,11 @@ function drawLevelFourMachines() {
     const machine = level.machines[machineIndex];
     const selected = level.selectedMachine === machineIndex;
     const repairing = level.repairMachineIndex === machineIndex;
+    const repairPercent = Math.floor(
+      level.repairProgress / LEVEL_FOUR_REPAIR_DURATION * 100,
+    );
     const status = repairing
-      ? "REPAIRING"
+      ? `REPAIRING ${repairPercent}%`
       : machine.malfunctioning
         ? "MALFUNCTION"
         : machine.damage >= 70
@@ -1369,15 +1424,16 @@ function drawLevelFourMachines() {
     context.fill();
     context.shadowBlur = 0;
     if (repairing) {
-      roundRectPath(
-        x + 23,
-        246,
-        (barWidth - 2) * level.repairProgress / LEVEL_FOUR_REPAIR_DURATION,
-        3,
-        1,
-      );
-      context.fillStyle = "#f5c66f";
+      const progress = level.repairProgress / LEVEL_FOUR_REPAIR_DURATION;
+      roundRectPath(x + 22, 246, barWidth, 6, 3);
+      context.fillStyle = "rgba(9, 8, 7, 0.92)";
       context.fill();
+      roundRectPath(x + 23, 247, (barWidth - 2) * progress, 4, 2);
+      context.fillStyle = "#f5c66f";
+      context.shadowColor = "#f5c66f";
+      context.shadowBlur = 8;
+      context.fill();
+      context.shadowBlur = 0;
     }
     context.restore();
   });
@@ -1418,8 +1474,11 @@ function drawLevelFiveMachines() {
     const machine = level.machines[machineIndex];
     const selected = level.selectedMachine === machineIndex;
     const repairing = level.repairMachineIndex === machineIndex;
+    const repairPercent = Math.floor(
+      level.repairProgress / LEVEL_FIVE_REPAIR_DURATION * 100,
+    );
     const status = repairing
-      ? "REPAIRING"
+      ? `REPAIRING ${repairPercent}%`
       : machine.malfunctioning
         ? "MALFUNCTION"
         : machine.damage >= 70
@@ -1463,15 +1522,16 @@ function drawLevelFiveMachines() {
     context.fill();
     context.shadowBlur = 0;
     if (repairing) {
-      roundRectPath(
-        x + 23,
-        255,
-        134 * level.repairProgress / LEVEL_FIVE_REPAIR_DURATION,
-        3,
-        1,
-      );
-      context.fillStyle = "#f5c66f";
+      const progress = level.repairProgress / LEVEL_FIVE_REPAIR_DURATION;
+      roundRectPath(x + 22, 255, 136, 6, 3);
+      context.fillStyle = "rgba(9, 8, 7, 0.92)";
       context.fill();
+      roundRectPath(x + 23, 256, 134 * progress, 4, 2);
+      context.fillStyle = "#f5c66f";
+      context.shadowColor = "#f5c66f";
+      context.shadowBlur = 8;
+      context.fill();
+      context.shadowBlur = 0;
     }
     context.restore();
   });
@@ -3066,16 +3126,18 @@ function drawPlayingScreen() {
       "#d4b483",
       600,
     );
-    drawText(
-      level.warningTime > 0
-        ? level.warningText
-        : "MACHINE 4-6 / CLICK · NODE 1-3 / ARROWS · DRUM 7-9 / CLICK · R REPAIR · SPACE / E PROCESS",
-      640,
-      625,
-      9,
-      level.warningTime > 0 ? "#ff8669" : "#9d8567",
-      level.warningTime > 0 ? 700 : 500,
-    );
+    if (!drawMachineRepairFeedback(level, LEVEL_FOUR_REPAIR_DURATION, 625)) {
+      drawText(
+        level.warningTime > 0
+          ? level.warningText
+          : "MACHINE 4-6 / CLICK · NODE 1-3 / ARROWS · DRUM 7-9 / CLICK · R REPAIR · SPACE / E PROCESS",
+        640,
+        625,
+        9,
+        level.warningTime > 0 ? "#ff8669" : "#9d8567",
+        level.warningTime > 0 ? 700 : 500,
+      );
+    }
   } else if (game.currentLevel === 5) {
     const level = game.levelFive;
     const stage = getLevelFiveStage();
@@ -3097,16 +3159,18 @@ function drawPlayingScreen() {
     roundRectPath(567, 628, 306 * level.coreStability / 100, 8, 4);
     context.fillStyle = stabilityColor;
     context.fill();
-    drawText(
-      level.warningTime > 0
-        ? level.warningText
-        : `CONVEYOR ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"} · RESIN ${level.resinPressure}% · NODE 1-3 / ARROWS / CLICK · DRUM 7-9 / CLICK · MACHINE 4-6 / CLICK · R REPAIR · SPACE / E`,
-      640,
-      655,
-      9,
-      level.warningTime > 0 ? "#ff795e" : "#9d8567",
-      level.warningTime > 0 ? 700 : 500,
-    );
+    if (!drawMachineRepairFeedback(level, LEVEL_FIVE_REPAIR_DURATION, 655)) {
+      drawText(
+        level.warningTime > 0
+          ? level.warningText
+          : `CONVEYOR ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"} · RESIN ${level.resinPressure}% · NODE 1-3 / ARROWS / CLICK · DRUM 7-9 / CLICK · MACHINE 4-6 / CLICK · R REPAIR · SPACE / E`,
+        640,
+        655,
+        9,
+        level.warningTime > 0 ? "#ff795e" : "#9d8567",
+        level.warningTime > 0 ? 700 : 500,
+      );
+    }
   } else {
     drawText("PROTOTYPE EXPEDITION", 640, 598, 10, "#9d8567", 600);
   }
