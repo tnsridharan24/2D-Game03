@@ -304,6 +304,7 @@ const game = {
     hitFlashTime: 0,
     stageTwoActivations: 0,
     conveyorDirection: 1,
+    conveyorReversalStartedAt: -Infinity,
     selectedMachine: 0,
     machines: [],
     breakdownTimer: 8,
@@ -595,6 +596,7 @@ function resetLevelFive() {
   level.hitFlashTime = 0;
   level.stageTwoActivations = 0;
   level.conveyorDirection = 1;
+  level.conveyorReversalStartedAt = -Infinity;
   level.selectedMachine = 0;
   level.machines = ["A", "B", "C"].map((name) => ({
     name,
@@ -655,6 +657,7 @@ function advanceLevelFiveConveyor(stage) {
   level.stageTwoActivations += 1;
   if (level.stageTwoActivations % 3 === 0) {
     level.conveyorDirection *= -1;
+    level.conveyorReversalStartedAt = game.elapsedTime;
     startOreAnimation();
     level.warningText = `CONVEYOR REVERSED · ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"}`;
     level.warningTime = 1.5;
@@ -2436,12 +2439,87 @@ function drawCentrifugeRotor(node, index) {
   }
 }
 
+function drawLevelFiveConveyor() {
+  const level = game.levelFive;
+  const direction = level.conveyorDirection;
+  const beltX = 320;
+  const beltY = 258;
+  const beltWidth = 640;
+  const beltHeight = 30;
+  const spacing = 58;
+  const reversalAge = game.elapsedTime - level.conveyorReversalStartedAt;
+  const reversalActive = reversalAge >= 0 && reversalAge < 1.5;
+  const beltColor = reversalActive ? "#ffe19a" : "#c58a42";
+  const scroll = game.reducedMotion
+    ? 0
+    : ((game.elapsedTime * 78 * direction) % spacing + spacing) % spacing;
+
+  context.save();
+  roundRectPath(beltX, beltY, beltWidth, beltHeight, 8);
+  context.fillStyle = "rgba(25, 18, 12, 0.94)";
+  context.fill();
+  context.strokeStyle = "rgba(215, 153, 74, 0.72)";
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.strokeStyle = "rgba(246, 190, 105, 0.38)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(beltX + 9, beltY + 5);
+  context.lineTo(beltX + beltWidth - 9, beltY + 5);
+  context.moveTo(beltX + 9, beltY + beltHeight - 5);
+  context.lineTo(beltX + beltWidth - 9, beltY + beltHeight - 5);
+  context.stroke();
+
+  for (let index = -1; index < 13; index += 1) {
+    const x = beltX + 20 + index * spacing + scroll;
+    if (x < beltX + 8 || x > beltX + beltWidth - 8) continue;
+
+    context.strokeStyle = beltColor;
+    context.lineWidth = 2.4;
+    context.lineCap = "round";
+    context.beginPath();
+    if (direction > 0) {
+      context.moveTo(x - 5, beltY + 10);
+      context.lineTo(x + 1, beltY + beltHeight / 2);
+      context.lineTo(x - 5, beltY + beltHeight - 10);
+      context.moveTo(x + 2, beltY + 10);
+      context.lineTo(x + 8, beltY + beltHeight / 2);
+      context.lineTo(x + 2, beltY + beltHeight - 10);
+    } else {
+      context.moveTo(x + 5, beltY + 10);
+      context.lineTo(x - 1, beltY + beltHeight / 2);
+      context.lineTo(x + 5, beltY + beltHeight - 10);
+      context.moveTo(x - 2, beltY + 10);
+      context.lineTo(x - 8, beltY + beltHeight / 2);
+      context.lineTo(x - 2, beltY + beltHeight - 10);
+    }
+    context.stroke();
+  }
+  context.restore();
+
+  const indicatorText = reversalActive
+    ? `DIRECTION REVERSED · ${direction > 0 ? "→ FORWARD" : "← REVERSE"}`
+    : `CONVEYOR FLOW · ${direction > 0 ? "→ FORWARD" : "← REVERSE"}`;
+  context.save();
+  roundRectPath(440, 213, 400, 34, 8);
+  context.fillStyle = reversalActive
+    ? `rgba(91, 61, 31, ${0.72 + (game.reducedMotion ? 0 : Math.sin(game.elapsedTime * 16) * 0.18)})`
+    : "rgba(27, 20, 13, 0.94)";
+  context.fill();
+  context.strokeStyle = reversalActive ? "#ffe19a" : "rgba(215, 153, 74, 0.58)";
+  context.lineWidth = reversalActive ? 2 : 1;
+  context.stroke();
+  drawText(indicatorText, 640, 235, 12, reversalActive ? "#fff0bc" : "#e4bd7a", 700);
+  context.restore();
+}
+
 function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
   if (game.currentLevel === 3) drawLevelThreeHazards();
   if (game.currentLevel === 5) {
     drawAmberCore();
+    if (getLevelFiveStage() === 2) drawLevelFiveConveyor();
     if (getLevelFiveStage() === 3) drawResinEffects(game.levelFive);
   }
 
