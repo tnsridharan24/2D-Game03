@@ -1557,41 +1557,88 @@ function drawAmberCore(extractionProgress = 0) {
   const level = game.levelFive;
   const time = game.elapsedTime;
   const stability = level.coreStability;
+  const stabilityRatio = Math.max(0, Math.min(1, stability / 100));
+  const severity = 1 - stabilityRatio;
   const danger = stability <= LEVEL_FIVE_DANGER_STABILITY;
-  const pulse = game.reducedMotion ? 0 : Math.sin(time * 2.4) * 4;
+  const unstable = stability <= 70;
+  const pulseRate = danger ? 6.5 : unstable ? 3.8 : 2.4;
+  const pulse = game.reducedMotion
+    ? 0
+    : Math.sin(time * pulseRate) * (4 + severity * 7);
+  const flicker = game.reducedMotion
+    ? 1
+    : danger
+      ? 0.76 + Math.abs(Math.sin(time * 13)) * 0.24
+      : unstable
+        ? 0.88 + Math.sin(time * 4.5) * 0.12
+        : 0.96 + Math.sin(time * 2.4) * 0.04;
+  const glowColor = danger ? "#ff704f" : unstable ? "#ffc05a" : "#ffd578";
+  const ringColor = danger
+    ? "rgba(255, 104, 69, 0.82)"
+    : unstable
+      ? "rgba(255, 179, 76, 0.76)"
+      : "rgba(255, 213, 120, 0.68)";
   const coreRadius = Math.max(0, 57 + pulse - extractionProgress * 45);
-  const haloRadius = Math.max(8, 145 + pulse * 2 + extractionProgress * 100);
+  const haloRadius = Math.max(8, 145 + pulse * 2 + severity * 14 + extractionProgress * 100);
   const centerX = 640;
   const centerY = 350;
 
   context.save();
-  context.globalAlpha = Math.max(0.1, 1 - extractionProgress * 0.35);
+  context.globalAlpha = flicker * Math.max(0.1, 1 - extractionProgress * 0.35);
   const halo = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, haloRadius);
-  halo.addColorStop(0, danger ? "rgba(255, 91, 48, 0.42)" : "rgba(255, 190, 75, 0.48)");
-  halo.addColorStop(0.42, "rgba(210, 117, 34, 0.2)");
+  halo.addColorStop(0, danger
+    ? "rgba(255, 91, 48, 0.58)"
+    : unstable
+      ? "rgba(255, 165, 59, 0.54)"
+      : "rgba(255, 205, 100, 0.52)");
+  halo.addColorStop(0.42, danger ? "rgba(210, 67, 34, 0.28)" : "rgba(210, 117, 34, 0.24)");
   halo.addColorStop(1, "rgba(166, 81, 26, 0)");
   context.fillStyle = halo;
   context.beginPath();
   context.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
   context.fill();
 
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.globalAlpha = (danger ? 0.36 : unstable ? 0.28 : 0.2) * flicker;
+  context.strokeStyle = ringColor;
+  context.lineWidth = danger ? 3 : 2;
+  context.shadowColor = glowColor;
+  context.shadowBlur = danger ? 22 : 14;
+  const resonancePulse = game.reducedMotion ? 0 : Math.sin(time * pulseRate) * (8 + severity * 9);
+  context.beginPath();
+  context.ellipse(
+    centerX,
+    centerY,
+    104 + severity * 10 + resonancePulse,
+    58 + severity * 7 + resonancePulse * 0.55,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.stroke();
+  context.restore();
+
   context.translate(centerX, centerY);
-  context.rotate(time * 0.12);
-  context.strokeStyle = danger ? "rgba(255, 116, 72, 0.62)" : "rgba(243, 181, 84, 0.62)";
-  context.lineWidth = 2;
+  context.rotate(game.reducedMotion ? 0 : time * (danger ? 0.24 : unstable ? 0.17 : 0.12));
+  context.strokeStyle = ringColor;
+  context.lineWidth = danger ? 2.8 : 2;
+  context.shadowColor = glowColor;
+  context.shadowBlur = danger ? 13 : 7;
   [coreRadius + 24, coreRadius + 43].forEach((radius, index) => {
     context.beginPath();
     context.ellipse(0, 0, radius * 1.55, radius * (index ? 0.62 : 0.78), index * 0.26, 0, Math.PI * 2);
     context.stroke();
   });
+  context.shadowBlur = 0;
 
   const crystalGlow = context.createRadialGradient(-12, -16, 2, 0, 0, coreRadius);
   crystalGlow.addColorStop(0, "#fff4ba");
-  crystalGlow.addColorStop(0.36, danger ? "#ff9a4f" : "#f7c75d");
+  crystalGlow.addColorStop(0.36, danger ? "#ff8a4c" : unstable ? "#ffb94e" : "#f7c75d");
   crystalGlow.addColorStop(1, danger ? "#a83b25" : "#a94e22");
   context.fillStyle = crystalGlow;
-  context.shadowColor = danger ? "rgba(255, 83, 49, 0.88)" : "rgba(255, 183, 62, 0.88)";
-  context.shadowBlur = 34 + pulse;
+  context.shadowColor = glowColor;
+  context.shadowBlur = 30 + severity * 16 + pulse * 0.45;
   context.beginPath();
   for (let index = 0; index < 8; index += 1) {
     const angle = -Math.PI / 2 + index * Math.PI / 4;
@@ -1604,6 +1651,25 @@ function drawAmberCore(extractionProgress = 0) {
   context.closePath();
   context.fill();
   context.shadowBlur = 0;
+
+  if (stability <= 65) {
+    context.save();
+    context.globalAlpha = Math.min(1, (65 - stability) / 30);
+    context.strokeStyle = danger ? "rgba(91, 29, 21, 0.9)" : "rgba(128, 69, 26, 0.72)";
+    context.lineWidth = 1 + severity;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(-coreRadius * 0.14, -coreRadius * 0.77);
+    context.lineTo(-coreRadius * 0.02, -coreRadius * 0.3);
+    context.lineTo(-coreRadius * 0.28, coreRadius * 0.02);
+    context.lineTo(-coreRadius * 0.13, coreRadius * 0.45);
+    context.moveTo(coreRadius * 0.39, -coreRadius * 0.39);
+    context.lineTo(coreRadius * 0.08, -coreRadius * 0.12);
+    context.lineTo(coreRadius * 0.31, coreRadius * 0.21);
+    context.stroke();
+    context.restore();
+  }
+
   context.globalAlpha *= 0.55;
   context.fillStyle = "#fff0ad";
   context.beginPath();
@@ -1622,14 +1688,35 @@ function drawAmberCore(extractionProgress = 0) {
   context.restore();
 
   level.coreParticles.forEach((particle) => {
-    const angle = particle.angle + time * particle.speed;
-    const x = centerX + Math.cos(angle) * particle.radius;
-    const y = centerY + Math.sin(angle) * particle.radius * 0.72;
+    const motionTime = game.reducedMotion ? 0 : time;
+    const angle = particle.angle + motionTime * particle.speed * (1 + severity * 0.7);
+    const radius = particle.radius
+      + (game.reducedMotion ? 0 : Math.sin(time * 4 + particle.angle) * severity * 6);
+    const x = centerX + Math.cos(angle) * radius;
+    const y = centerY + Math.sin(angle) * radius * 0.72;
+    const color = danger ? "#ff8b57" : unstable ? "#ffd08b" : "#ffe5a0";
+    const twinkle = game.reducedMotion
+      ? 1
+      : 0.72 + (Math.sin(time * 5 + particle.angle * 2) + 1) * 0.14;
     context.save();
-    context.globalAlpha = particle.alpha * Math.max(0.15, 1 - extractionProgress * 0.4);
-    context.fillStyle = danger ? "#ff8b57" : "#ffe5a0";
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = particle.alpha * twinkle * Math.max(0.15, 1 - extractionProgress * 0.4);
+    context.strokeStyle = color;
+    context.lineWidth = particle.size * 0.7;
+    context.shadowColor = glowColor;
+    context.shadowBlur = game.reducedMotion ? 0 : 6 + severity * 7;
+    if (!game.reducedMotion) {
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle - 0.055) * radius,
+        centerY + Math.sin(angle - 0.055) * radius * 0.72,
+      );
+      context.lineTo(x, y);
+      context.stroke();
+    }
+    context.fillStyle = color;
     context.beginPath();
-    context.arc(x, y, particle.size, 0, Math.PI * 2);
+    context.arc(x, y, particle.size * (1 + severity * 0.25), 0, Math.PI * 2);
     context.fill();
     context.restore();
   });
