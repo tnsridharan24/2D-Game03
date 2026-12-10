@@ -22,6 +22,8 @@ const COLORS = Object.freeze({
 
 const canvas = document.querySelector("#gameCanvas");
 const context = canvas?.getContext("2d", { alpha: false });
+let environmentCanvas = null;
+let dustParticles = [];
 
 const game = {
   state: GAME_STATES.MENU,
@@ -49,8 +51,9 @@ const game = {
   },
 };
 
-function drawCavernBackdrop() {
-  const gradient = context.createRadialGradient(
+function buildCavernBackdrop() {
+  const environmentContext = environmentCanvas.getContext("2d");
+  const gradient = environmentContext.createRadialGradient(
     LOGICAL_WIDTH * 0.5,
     LOGICAL_HEIGHT * 0.46,
     8,
@@ -58,32 +61,486 @@ function drawCavernBackdrop() {
     LOGICAL_HEIGHT * 0.46,
     LOGICAL_WIDTH * 0.68,
   );
-  gradient.addColorStop(0, "#302013");
-  gradient.addColorStop(0.52, "#1c140d");
-  gradient.addColorStop(1, COLORS.background);
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  environmentContext.fillStyle = gradient;
+  environmentContext.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  const glow = context.createRadialGradient(
-    LOGICAL_WIDTH * 0.5,
-    LOGICAL_HEIGHT * 0.46,
-    0,
-    LOGICAL_WIDTH * 0.5,
-    LOGICAL_HEIGHT * 0.46,
-    LOGICAL_HEIGHT * 0.62,
-  );
-  glow.addColorStop(0, "rgba(204, 129, 44, 0.12)");
-  glow.addColorStop(1, "rgba(204, 129, 44, 0)");
-  context.fillStyle = glow;
-  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  const centerLight = environmentContext.createRadialGradient(640, 345, 20, 640, 345, 470);
+  centerLight.addColorStop(0, "rgba(195, 115, 38, 0.15)");
+  centerLight.addColorStop(0.55, "rgba(121, 69, 28, 0.08)");
+  centerLight.addColorStop(1, "rgba(17, 14, 12, 0)");
+  environmentContext.fillStyle = centerLight;
+  environmentContext.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  context.fillStyle = "rgba(233, 193, 132, 0.22)";
-  for (let index = 0; index < 38; index += 1) {
-    const x = ((index * 197 + 73) % LOGICAL_WIDTH);
-    const y = ((index * 113 + 41) % LOGICAL_HEIGHT);
-    const size = index % 5 === 0 ? 2 : 1;
-    context.fillRect(x, y, size, size);
+  drawDistantCavern(environmentContext);
+  drawSideCavernWalls(environmentContext);
+  drawCavernCeiling(environmentContext);
+  drawEmbeddedMechanism(environmentContext, 155, 366, 0.82);
+  drawEmbeddedMechanism(environmentContext, 1125, 348, 0.9);
+  drawFossil(environmentContext, 106, 454, 0.8);
+  drawFossil(environmentContext, 1172, 467, 0.72);
+  drawCrystalCluster(environmentContext, 208, 508, 0.83, false);
+  drawCrystalCluster(environmentContext, 1070, 516, 1.08, true);
+  drawResinDeposit(environmentContext, 286, 554, 0.9);
+  drawResinDeposit(environmentContext, 1018, 565, 1.1);
+  drawCavernFloor(environmentContext);
+}
+
+function initializeCavernEnvironment() {
+  environmentCanvas = document.createElement("canvas");
+  environmentCanvas.width = LOGICAL_WIDTH;
+  environmentCanvas.height = LOGICAL_HEIGHT;
+  buildCavernBackdrop();
+  createDustParticles();
+}
+
+function drawDistantCavern(target) {
+  target.save();
+  target.fillStyle = "#1c1713";
+  target.beginPath();
+  target.moveTo(0, 0);
+  target.lineTo(LOGICAL_WIDTH, 0);
+  target.lineTo(LOGICAL_WIDTH, 126);
+  target.quadraticCurveTo(1190, 103, 1135, 125);
+  target.quadraticCurveTo(1060, 83, 1002, 119);
+  target.quadraticCurveTo(916, 80, 850, 126);
+  target.quadraticCurveTo(750, 91, 677, 128);
+  target.quadraticCurveTo(588, 85, 520, 130);
+  target.quadraticCurveTo(430, 91, 353, 128);
+  target.quadraticCurveTo(266, 78, 196, 124);
+  target.quadraticCurveTo(93, 88, 0, 132);
+  target.closePath();
+  target.fill();
+
+  target.fillStyle = "#181512";
+  target.beginPath();
+  target.moveTo(0, 580);
+  target.quadraticCurveTo(160, 537, 302, 568);
+  target.quadraticCurveTo(458, 540, 608, 579);
+  target.quadraticCurveTo(786, 543, 930, 573);
+  target.quadraticCurveTo(1110, 532, LOGICAL_WIDTH, 578);
+  target.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  target.lineTo(0, LOGICAL_HEIGHT);
+  target.closePath();
+  target.fill();
+  target.restore();
+}
+
+function drawSideCavernWalls(target) {
+  const wallGradient = target.createLinearGradient(0, 130, 0, 605);
+  wallGradient.addColorStop(0, "#30251b");
+  wallGradient.addColorStop(0.55, "#261d17");
+  wallGradient.addColorStop(1, "#171411");
+  target.fillStyle = wallGradient;
+
+  target.beginPath();
+  target.moveTo(0, 100);
+  target.quadraticCurveTo(75, 122, 102, 182);
+  target.quadraticCurveTo(156, 217, 191, 263);
+  target.quadraticCurveTo(242, 322, 205, 368);
+  target.quadraticCurveTo(258, 431, 217, 493);
+  target.quadraticCurveTo(242, 543, 305, 581);
+  target.lineTo(0, 652);
+  target.closePath();
+  target.fill();
+
+  target.beginPath();
+  target.moveTo(LOGICAL_WIDTH, 96);
+  target.quadraticCurveTo(1200, 127, 1171, 190);
+  target.quadraticCurveTo(1119, 232, 1085, 276);
+  target.quadraticCurveTo(1045, 328, 1082, 379);
+  target.quadraticCurveTo(1029, 435, 1075, 495);
+  target.quadraticCurveTo(1051, 543, 978, 583);
+  target.lineTo(LOGICAL_WIDTH, 656);
+  target.closePath();
+  target.fill();
+
+  drawWallStrata(target, false);
+  drawWallStrata(target, true);
+  drawStalactite(target, 48, 113, 0.95);
+  drawStalactite(target, 143, 156, 0.55);
+  drawStalactite(target, 1228, 106, 0.86);
+  drawStalactite(target, 1146, 148, 0.52);
+  drawRockLedge(target, 8, 516, 0.9);
+  drawRockLedge(target, 1129, 521, 0.92);
+}
+
+function drawWallStrata(target, mirrored) {
+  target.save();
+  if (mirrored) {
+    target.translate(LOGICAL_WIDTH, 0);
+    target.scale(-1, 1);
   }
+
+  target.lineCap = "round";
+  target.strokeStyle = "rgba(104, 79, 57, 0.38)";
+  target.lineWidth = 3;
+  [
+    [24, 217, 106, 186, 168, 226],
+    [12, 285, 96, 262, 185, 294],
+    [26, 390, 105, 356, 194, 386],
+    [35, 475, 123, 452, 205, 470],
+  ].forEach(([x1, y1, cx, cy, x2, y2]) => {
+    target.beginPath();
+    target.moveTo(x1, y1);
+    target.quadraticCurveTo(cx, cy, x2, y2);
+    target.stroke();
+  });
+
+  target.strokeStyle = "rgba(12, 10, 9, 0.45)";
+  target.lineWidth = 7;
+  target.beginPath();
+  target.moveTo(34, 323);
+  target.quadraticCurveTo(82, 339, 108, 325);
+  target.quadraticCurveTo(142, 314, 179, 331);
+  target.stroke();
+
+  target.fillStyle = "rgba(103, 78, 56, 0.27)";
+  for (let index = 0; index < 12; index += 1) {
+    const x = 25 + ((index * 43) % 152);
+    const y = 207 + ((index * 61) % 278);
+    target.beginPath();
+    target.ellipse(x, y, 2 + (index % 3), 1.5, index * 0.4, 0, Math.PI * 2);
+    target.fill();
+  }
+  target.restore();
+}
+
+function drawStalactite(target, x, y, scale) {
+  target.save();
+  target.translate(x, y);
+  target.scale(scale, scale);
+  const stone = target.createLinearGradient(0, 0, 20, 150);
+  stone.addColorStop(0, "#38291d");
+  stone.addColorStop(1, "#171411");
+  target.fillStyle = stone;
+  target.beginPath();
+  target.moveTo(-26, -8);
+  target.quadraticCurveTo(-7, 9, -5, 35);
+  target.lineTo(-1, 70);
+  target.lineTo(4, 102);
+  target.quadraticCurveTo(9, 114, 13, 98);
+  target.lineTo(24, 49);
+  target.quadraticCurveTo(30, 18, 38, 1);
+  target.closePath();
+  target.fill();
+
+  target.strokeStyle = "rgba(116, 87, 58, 0.35)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(-6, 15);
+  target.quadraticCurveTo(9, 42, 8, 81);
+  target.stroke();
+  target.restore();
+}
+
+function drawRockLedge(target, x, y, scale) {
+  target.save();
+  target.translate(x, y);
+  target.scale(scale, scale);
+  target.fillStyle = "#211a14";
+  target.beginPath();
+  target.moveTo(-18, 30);
+  target.quadraticCurveTo(20, -4, 68, 11);
+  target.quadraticCurveTo(105, -1, 143, 34);
+  target.lineTo(133, 72);
+  target.lineTo(-21, 65);
+  target.closePath();
+  target.fill();
+  target.strokeStyle = "rgba(137, 101, 63, 0.28)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(5, 25);
+  target.quadraticCurveTo(48, 2, 81, 24);
+  target.quadraticCurveTo(109, 16, 128, 32);
+  target.stroke();
+  target.restore();
+}
+
+function drawCavernCeiling(target) {
+  target.save();
+  const ceiling = target.createLinearGradient(0, 0, 0, 210);
+  ceiling.addColorStop(0, "#100e0d");
+  ceiling.addColorStop(0.7, "#221912");
+  ceiling.addColorStop(1, "rgba(34, 25, 18, 0)");
+  target.fillStyle = ceiling;
+  target.beginPath();
+  target.moveTo(0, 0);
+  target.lineTo(LOGICAL_WIDTH, 0);
+  target.lineTo(LOGICAL_WIDTH, 112);
+  target.quadraticCurveTo(1110, 147, 1040, 116);
+  target.quadraticCurveTo(930, 158, 832, 110);
+  target.quadraticCurveTo(728, 145, 640, 114);
+  target.quadraticCurveTo(522, 155, 418, 111);
+  target.quadraticCurveTo(306, 147, 212, 110);
+  target.quadraticCurveTo(107, 145, 0, 101);
+  target.closePath();
+  target.fill();
+
+  target.strokeStyle = "rgba(112, 78, 46, 0.25)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(0, 110);
+  target.quadraticCurveTo(250, 150, 425, 120);
+  target.quadraticCurveTo(605, 154, 790, 119);
+  target.quadraticCurveTo(1045, 153, LOGICAL_WIDTH, 112);
+  target.stroke();
+  target.restore();
+}
+
+function drawCrystalCluster(target, x, y, scale, mirrored) {
+  target.save();
+  target.translate(x, y);
+  target.scale(mirrored ? -scale : scale, scale);
+
+  const aura = target.createRadialGradient(0, -55, 2, 0, -55, 132);
+  aura.addColorStop(0, "rgba(241, 150, 43, 0.24)");
+  aura.addColorStop(0.45, "rgba(210, 111, 34, 0.08)");
+  aura.addColorStop(1, "rgba(210, 111, 34, 0)");
+  target.fillStyle = aura;
+  target.beginPath();
+  target.arc(0, -55, 132, 0, Math.PI * 2);
+  target.fill();
+
+  const crystals = [
+    { x: -47, height: 66, width: 23, shade: "#8d4b1f" },
+    { x: -21, height: 103, width: 31, shade: "#bd7029" },
+    { x: 13, height: 128, width: 36, shade: "#e1a044" },
+    { x: 43, height: 79, width: 27, shade: "#a75b22" },
+    { x: 68, height: 48, width: 21, shade: "#76401e" },
+  ];
+
+  crystals.forEach(({ x: crystalX, height, width, shade }) => {
+    const baseY = 4 - Math.max(0, 23 - Math.abs(crystalX) * 0.28);
+    const tip = crystalX + width * 0.08;
+    const facets = target.createLinearGradient(crystalX, -height, crystalX + width, 0);
+    facets.addColorStop(0, "#f5c86c");
+    facets.addColorStop(0.36, shade);
+    facets.addColorStop(1, "#3b2417");
+
+    target.fillStyle = facets;
+    target.beginPath();
+    target.moveTo(crystalX - width * 0.5, baseY);
+    target.lineTo(crystalX - width * 0.42, -height * 0.68);
+    target.lineTo(tip, -height);
+    target.lineTo(crystalX + width * 0.48, -height * 0.64);
+    target.lineTo(crystalX + width * 0.5, baseY);
+    target.closePath();
+    target.fill();
+
+    target.strokeStyle = "rgba(255, 207, 114, 0.72)";
+    target.lineWidth = 1.4;
+    target.beginPath();
+    target.moveTo(crystalX - width * 0.42, -height * 0.68);
+    target.lineTo(tip, -height);
+    target.lineTo(crystalX + width * 0.15, baseY);
+    target.stroke();
+
+    target.strokeStyle = "rgba(255, 224, 153, 0.28)";
+    target.beginPath();
+    target.moveTo(tip, -height);
+    target.lineTo(crystalX + width * 0.48, -height * 0.64);
+    target.lineTo(crystalX + width * 0.15, baseY);
+    target.stroke();
+  });
+  target.restore();
+}
+
+function drawResinDeposit(target, x, y, scale) {
+  target.save();
+  target.translate(x, y);
+  target.scale(scale, scale);
+
+  const resin = target.createRadialGradient(-12, -9, 3, 0, 0, 82);
+  resin.addColorStop(0, "rgba(255, 194, 79, 0.91)");
+  resin.addColorStop(0.38, "rgba(209, 113, 28, 0.82)");
+  resin.addColorStop(1, "rgba(91, 42, 18, 0.08)");
+  target.fillStyle = resin;
+  target.beginPath();
+  target.moveTo(-78, 10);
+  target.bezierCurveTo(-61, -8, -39, -5, -24, -23);
+  target.bezierCurveTo(-2, -42, 11, -11, 33, -19);
+  target.bezierCurveTo(53, -27, 73, -7, 77, 12);
+  target.bezierCurveTo(49, 28, 26, 18, 2, 34);
+  target.bezierCurveTo(-28, 41, -56, 32, -78, 10);
+  target.closePath();
+  target.fill();
+
+  target.strokeStyle = "rgba(255, 201, 102, 0.5)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(-52, 4);
+  target.quadraticCurveTo(-21, -19, 3, -9);
+  target.quadraticCurveTo(28, -1, 54, -13);
+  target.stroke();
+
+  target.fillStyle = "rgba(255, 184, 67, 0.7)";
+  target.beginPath();
+  target.moveTo(-15, 20);
+  target.bezierCurveTo(-12, 32, -19, 42, -13, 51);
+  target.bezierCurveTo(-5, 43, -9, 31, -5, 23);
+  target.closePath();
+  target.fill();
+  target.restore();
+}
+
+function drawFossil(target, x, y, scale) {
+  target.save();
+  target.translate(x, y);
+  target.scale(scale, scale);
+  target.strokeStyle = "rgba(187, 153, 109, 0.36)";
+  target.lineWidth = 3;
+
+  target.beginPath();
+  target.arc(0, 0, 37, 0.18, Math.PI * 1.78);
+  target.stroke();
+  target.beginPath();
+  target.arc(-3, -1, 23, 0.1, Math.PI * 1.68);
+  target.stroke();
+  target.beginPath();
+  target.arc(-5, -2, 9, 0, Math.PI * 1.6);
+  target.stroke();
+
+  target.lineWidth = 1.5;
+  for (let index = 0; index < 8; index += 1) {
+    const angle = -1.05 + index * 0.37;
+    const innerRadius = 13 + (index % 3) * 2;
+    const outerRadius = 35;
+    target.beginPath();
+    target.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+    target.quadraticCurveTo(
+      Math.cos(angle + 0.12) * 25,
+      Math.sin(angle + 0.12) * 25,
+      Math.cos(angle + 0.22) * outerRadius,
+      Math.sin(angle + 0.22) * outerRadius,
+    );
+    target.stroke();
+  }
+  target.restore();
+}
+
+function drawEmbeddedMechanism(target, x, y, scale) {
+  target.save();
+  target.translate(x, y);
+  target.scale(scale, scale);
+  target.strokeStyle = "rgba(173, 117, 55, 0.2)";
+  target.lineWidth = 5;
+  target.beginPath();
+  target.arc(0, 0, 68, 0.2, Math.PI * 1.92);
+  target.stroke();
+  target.strokeStyle = "rgba(215, 159, 83, 0.32)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.arc(0, 0, 52, 0, Math.PI * 2);
+  target.stroke();
+
+  for (let index = 0; index < 12; index += 1) {
+    const angle = (index / 12) * Math.PI * 2;
+    const inner = index % 3 === 0 ? 56 : 61;
+    const outer = 73;
+    target.beginPath();
+    target.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    target.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+    target.stroke();
+  }
+
+  target.fillStyle = "rgba(220, 163, 83, 0.46)";
+  for (let index = 0; index < 6; index += 1) {
+    const angle = (index / 6) * Math.PI * 2;
+    target.beginPath();
+    target.arc(Math.cos(angle) * 52, Math.sin(angle) * 52, 3, 0, Math.PI * 2);
+    target.fill();
+  }
+  target.restore();
+}
+
+function drawCavernFloor(target) {
+  target.save();
+  const floor = target.createLinearGradient(0, 567, 0, LOGICAL_HEIGHT);
+  floor.addColorStop(0, "#35261a");
+  floor.addColorStop(0.18, "#241b15");
+  floor.addColorStop(1, "#100e0c");
+  target.fillStyle = floor;
+  target.beginPath();
+  target.moveTo(0, 615);
+  target.quadraticCurveTo(98, 585, 184, 611);
+  target.quadraticCurveTo(277, 578, 353, 604);
+  target.quadraticCurveTo(455, 590, 545, 611);
+  target.quadraticCurveTo(640, 594, 735, 612);
+  target.quadraticCurveTo(843, 584, 936, 609);
+  target.quadraticCurveTo(1042, 577, 1121, 609);
+  target.quadraticCurveTo(1198, 585, LOGICAL_WIDTH, 612);
+  target.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  target.lineTo(0, LOGICAL_HEIGHT);
+  target.closePath();
+  target.fill();
+
+  target.strokeStyle = "rgba(151, 105, 57, 0.32)";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(0, 615);
+  target.quadraticCurveTo(197, 595, 353, 604);
+  target.quadraticCurveTo(542, 621, 735, 612);
+  target.quadraticCurveTo(945, 591, 1121, 609);
+  target.quadraticCurveTo(1203, 595, LOGICAL_WIDTH, 612);
+  target.stroke();
+
+  target.strokeStyle = "rgba(108, 81, 55, 0.31)";
+  target.lineWidth = 2;
+  [
+    [63, 656, 102, 637, 129, 649],
+    [198, 691, 230, 658, 274, 669],
+    [891, 678, 929, 644, 963, 653],
+    [1101, 658, 1150, 635, 1201, 652],
+  ].forEach(([x1, y1, cx, cy, x2, y2]) => {
+    target.beginPath();
+    target.moveTo(x1, y1);
+    target.quadraticCurveTo(cx, cy, x2, y2);
+    target.stroke();
+  });
+
+  target.fillStyle = "rgba(188, 130, 62, 0.22)";
+  for (let index = 0; index < 32; index += 1) {
+    const x = (index * 83 + 29) % LOGICAL_WIDTH;
+    const y = 625 + ((index * 47) % 88);
+    const width = 2 + (index % 4) * 1.5;
+    target.beginPath();
+    target.ellipse(x, y, width, 1.7, index * 0.23, 0, Math.PI * 2);
+    target.fill();
+  }
+  target.restore();
+}
+
+function createDustParticles() {
+  dustParticles = Array.from({ length: 34 }, (_, index) => ({
+    x: (index * 173 + 61) % LOGICAL_WIDTH,
+    y: (index * 109 + 37) % LOGICAL_HEIGHT,
+    baseX: (index * 173 + 61) % LOGICAL_WIDTH,
+    speed: 8 + (index % 7) * 2.4,
+    size: index % 8 === 0 ? 2.2 : 1.1 + (index % 3) * 0.35,
+    phase: index * 1.73,
+  }));
+}
+
+function drawDustParticles() {
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  dustParticles.forEach((particle) => {
+    const shimmer = 0.18 + (Math.sin(game.elapsedTime * 1.7 + particle.phase) + 1) * 0.16;
+    context.globalAlpha = shimmer;
+    context.fillStyle = particle.size > 2 ? "#ffc05f" : "#df9a43";
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.restore();
+}
+
+function updateDustParticles(deltaTime) {
+  dustParticles.forEach((particle) => {
+    particle.y -= particle.speed * deltaTime;
+    particle.x = particle.baseX + Math.sin(game.elapsedTime * 0.45 + particle.phase) * 9;
+    if (particle.y < 115) particle.y = LOGICAL_HEIGHT - 15;
+  });
 }
 
 function drawCentrifugeEmblem() {
@@ -183,7 +640,8 @@ function drawStateMessage() {
 function render() {
   if (!context) return;
 
-  drawCavernBackdrop();
+  context.drawImage(environmentCanvas, 0, 0);
+  drawDustParticles();
   drawCentrifugeEmblem();
   drawStateMessage();
 }
@@ -191,6 +649,7 @@ function render() {
 function update(deltaTime) {
   game.elapsedTime += deltaTime;
   game.stateTime += deltaTime;
+  updateDustParticles(deltaTime);
 
   if (game.state === GAME_STATES.INTRO && game.stateTime >= INTRO_DURATION) {
     game.setState(GAME_STATES.PLAYING);
@@ -300,6 +759,7 @@ function initializeGame() {
   // Keep the drawing surface in logical pixels; CSS scales it responsively at 16:9.
   canvas.width = LOGICAL_WIDTH;
   canvas.height = LOGICAL_HEIGHT;
+  initializeCavernEnvironment();
   canvas.addEventListener("mousemove", handleMouseMove);
   canvas.addEventListener("mousedown", handleMouseDown);
   canvas.addEventListener("mouseup", handleMouseUp);
