@@ -29,6 +29,27 @@ const LEVEL_ONE_ORES = Object.freeze([
 const LEVEL_ONE_TARGET = 10;
 const LEVEL_ONE_MAX_MISTAKES = 3;
 
+const LEVEL_TWO_ORES = Object.freeze([
+  Object.freeze({ name: "Amber Dust", density: "light", node: 0 }),
+  Object.freeze({ name: "Ember Stone", density: "heavy", node: 2 }),
+  Object.freeze({ name: "Copper Resin", density: "medium", node: 1 }),
+  Object.freeze({ name: "Light Crystal", density: "light", node: 1 }),
+  Object.freeze({ name: "Dense Shard", density: "heavy", node: 0 }),
+  Object.freeze({ name: "Amber Pebble", density: "medium", node: 2 }),
+  Object.freeze({ name: "Sunlit Ore", density: "light", node: 2 }),
+  Object.freeze({ name: "Core Fragment", density: "heavy", node: 1 }),
+  Object.freeze({ name: "Vein Crystal", density: "medium", node: 0 }),
+  Object.freeze({ name: "Cavern Amber", density: "medium", node: 2 }),
+  Object.freeze({ name: "Resin Vein Shard", density: "medium", node: 1 }),
+  Object.freeze({ name: "Amber Flake", density: "light", node: 0 }),
+  Object.freeze({ name: "Hardened Geode", density: "heavy", node: 2 }),
+  Object.freeze({ name: "Glow Crystal", density: "light", node: 2 }),
+  Object.freeze({ name: "Resin Heart", density: "heavy", node: 1 }),
+]);
+
+const LEVEL_TWO_TARGET = 15;
+const LEVEL_TWO_MAX_ERRORS = 5;
+
 const LEVEL_THREE_ORES = Object.freeze([
   Object.freeze({ name: "Resin Vein Shard", density: "medium", node: 1 }),
   Object.freeze({ name: "Amber Flake", density: "light", node: 0 }),
@@ -268,9 +289,9 @@ const hudElements = {
   errors: document.querySelector("#errorsHud"),
   errorsCard: document.querySelector("#errorsHudCard"),
   timer: document.querySelector("#timerHud"),
-  pressure: document.querySelector("#pressureHud"),
-  pressureLabel: document.querySelector("#pressureHudLabel"),
-  pressureCard: document.querySelector("#pressureHudCard"),
+  condition: document.querySelector("#conditionHud"),
+  conditionLabel: document.querySelector("#conditionHudLabel"),
+  conditionCard: document.querySelector("#conditionHudCard"),
   machines: document.querySelector("#machineHud"),
   machineCard: document.querySelector("#machineHudCard"),
 };
@@ -315,6 +336,21 @@ const game = {
     runTime: 0,
     finalScore: 0,
     scoreBreakdown: null,
+  },
+  levelTwo: {
+    oreIndex: 0,
+    oreRun: [],
+    collected: 0,
+    mistakes: 0,
+    missed: 0,
+    runTime: 0,
+    finalScore: 0,
+    scoreBreakdown: null,
+    conveyorDirection: 1,
+    conveyorActivations: 0,
+    conveyorReversalStartedAt: -Infinity,
+    warningText: "",
+    warningTime: 0,
   },
   levelThree: {
     oreIndex: 0,
@@ -435,6 +471,8 @@ function getCurrentRunRecord() {
   switch (game.currentLevel) {
     case 1:
       return { level: game.levelOne, target: LEVEL_ONE_TARGET };
+    case 2:
+      return { level: game.levelTwo, target: LEVEL_TWO_TARGET };
     case 3:
       return { level: game.levelThree, target: LEVEL_THREE_TARGET };
     case 4:
@@ -499,13 +537,13 @@ function updateGameHud() {
   let oreProgress = "—";
   let errors = "—";
   let timer = `RUN ${formatRunTime(game.runElapsedTime)}`;
-  let pressureLabel = "";
-  let pressure = "";
-  let showPressure = false;
+  let conditionLabel = "";
+  let condition = "";
+  let showCondition = false;
   let machines = "";
   let showMachines = false;
   let errorsWarning = false;
-  let pressureWarning = false;
+  let conditionWarning = false;
   let machineWarning = false;
 
   if (game.currentLevel === 1) {
@@ -513,6 +551,18 @@ function updateGameHud() {
     oreProgress = `${game.levelOne.collected} / ${LEVEL_ONE_TARGET} processed`;
     errors = `${game.levelOne.mistakes} / ${LEVEL_ONE_MAX_MISTAKES} mistakes`;
     errorsWarning = game.levelOne.mistakes >= LEVEL_ONE_MAX_MISTAKES - 1;
+  } else if (game.currentLevel === 2) {
+    const level = game.levelTwo;
+    const totalErrors = level.mistakes + level.missed;
+    const activationsToReverse = 3 - level.conveyorActivations % 3;
+    objective = `Match node and density · Process ${LEVEL_TWO_TARGET} ores · ${LEVEL_TWO_MAX_ERRORS} errors maximum · Conveyor reverses every third activation`;
+    oreProgress = `${level.collected} / ${LEVEL_TWO_TARGET} processed`;
+    errors = `${level.mistakes} wrong · ${level.missed} missed · ${totalErrors} / ${LEVEL_TWO_MAX_ERRORS}`;
+    conditionLabel = "CONVEYOR DIRECTION";
+    condition = `${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"} · REVERSES IN ${activationsToReverse}`;
+    showCondition = true;
+    errorsWarning = totalErrors >= LEVEL_TWO_MAX_ERRORS - 1;
+    conditionWarning = level.warningTime > 0;
   } else if (game.currentLevel === 3) {
     const level = game.levelThree;
     const totalErrors = level.mistakes + level.missed;
@@ -520,11 +570,11 @@ function updateGameHud() {
     oreProgress = `${level.collected} / ${LEVEL_THREE_TARGET} processed`;
     errors = `${level.mistakes} wrong · ${level.missed} missed · ${totalErrors} / ${LEVEL_THREE_MAX_ERRORS}`;
     timer += ` · ORE ${Math.ceil(level.oreTimeRemaining)}s`;
-    pressureLabel = "RESIN PRESSURE";
-    pressure = `${level.resinPressure}% / 100%`;
-    showPressure = true;
+    conditionLabel = "RESIN PRESSURE";
+    condition = `${level.resinPressure}% / 100%`;
+    showCondition = true;
     errorsWarning = totalErrors >= LEVEL_THREE_MAX_ERRORS - 1;
-    pressureWarning = level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE;
+    conditionWarning = level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE;
   } else if (game.currentLevel === 4) {
     const level = game.levelFour;
     const totalErrors = level.mistakes + level.missed;
@@ -548,10 +598,10 @@ function updateGameHud() {
     oreProgress = `Stage ${level.collected % LEVEL_FIVE_STAGE_SIZE} / ${LEVEL_FIVE_STAGE_SIZE} · Total ${level.collected} / ${LEVEL_FIVE_TARGET}`;
     errors = `${level.mistakes} wrong · ${level.missed} missed`;
     timer += ` · ORE ${Math.ceil(level.oreTimeRemaining)}s`;
-    pressureLabel = "CORE STABILITY / RESIN";
-    pressure = `CORE ${level.coreStability}% · RESIN ${level.resinPressure}%`;
-    showPressure = true;
-    pressureWarning = level.coreStability <= LEVEL_FIVE_DANGER_STABILITY
+    conditionLabel = "CORE STABILITY / RESIN";
+    condition = `CORE ${level.coreStability}% · RESIN ${level.resinPressure}%`;
+    showCondition = true;
+    conditionWarning = level.coreStability <= LEVEL_FIVE_DANGER_STABILITY
       || level.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE * 0.7;
     if (stage === 3) {
       showMachines = true;
@@ -570,10 +620,10 @@ function updateGameHud() {
   setHudText(hudElements.errors, errors);
   setHudText(hudElements.timer, timer);
   if (hudElements.errorsCard) hudElements.errorsCard.classList.toggle("is-warning", errorsWarning);
-  if (hudElements.pressureCard) hudElements.pressureCard.hidden = !showPressure;
-  setHudText(hudElements.pressureLabel, pressureLabel);
-  setHudText(hudElements.pressure, pressure);
-  if (hudElements.pressureCard) hudElements.pressureCard.classList.toggle("is-warning", pressureWarning);
+  if (hudElements.conditionCard) hudElements.conditionCard.hidden = !showCondition;
+  setHudText(hudElements.conditionLabel, conditionLabel);
+  setHudText(hudElements.condition, condition);
+  if (hudElements.conditionCard) hudElements.conditionCard.classList.toggle("is-warning", conditionWarning);
   if (hudElements.machineCard) hudElements.machineCard.hidden = !showMachines;
   setHudText(hudElements.machines, machines);
   if (hudElements.machineCard) hudElements.machineCard.classList.toggle("is-warning", machineWarning);
@@ -607,6 +657,30 @@ function resetLevelOne() {
   game.levelOne.collected = 0;
   game.levelOne.mistakes = 0;
   resetRunStats(game.levelOne);
+  game.centrifuge.selectedNode = 0;
+  game.centrifuge.selectedDrum = null;
+  game.centrifuge.activationCooldown = 0;
+  clearCentrifugeActivation();
+  game.centrifuge.feedbackTime = 0;
+  game.centrifuge.feedbackText = "";
+  game.centrifuge.feedbackKind = "";
+  game.centrifuge.densityFeedback = null;
+}
+
+function resetLevelTwo() {
+  const level = game.levelTwo;
+  level.oreIndex = 0;
+  level.oreRun = createOreRun(LEVEL_TWO_ORES);
+  startOreAnimation();
+  level.collected = 0;
+  level.mistakes = 0;
+  level.missed = 0;
+  resetRunStats(level);
+  level.conveyorDirection = 1;
+  level.conveyorActivations = 0;
+  level.conveyorReversalStartedAt = -Infinity;
+  level.warningText = "";
+  level.warningTime = 0;
   game.centrifuge.selectedNode = 0;
   game.centrifuge.selectedDrum = null;
   game.centrifuge.activationCooldown = 0;
@@ -677,6 +751,44 @@ function resetLevelFour() {
 
 function getCurrentLevelOneOre() {
   return game.levelOne.oreRun[game.levelOne.oreIndex % game.levelOne.oreRun.length];
+}
+
+function getCurrentLevelTwoOre() {
+  return game.levelTwo.oreRun[game.levelTwo.oreIndex % game.levelTwo.oreRun.length];
+}
+
+function getLevelTwoRequiredNode(ore) {
+  return game.levelTwo.conveyorDirection < 0 ? 2 - ore.node : ore.node;
+}
+
+function recordLevelTwoError(kind) {
+  if (kind === "missed") {
+    game.levelTwo.missed += 1;
+  } else {
+    game.levelTwo.mistakes += 1;
+  }
+  if (game.levelTwo.mistakes + game.levelTwo.missed >= LEVEL_TWO_MAX_ERRORS) {
+    game.failLevel();
+  }
+}
+
+function advanceLevelTwoConveyor() {
+  const level = game.levelTwo;
+  level.conveyorActivations += 1;
+  if (level.conveyorActivations % 3 !== 0) return;
+
+  level.conveyorDirection *= -1;
+  level.conveyorReversalStartedAt = game.elapsedTime;
+  startOreAnimation();
+  level.warningText = `CONVEYOR REVERSED · ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"}`;
+  level.warningTime = 1.5;
+  playGameSound("conveyorReversal");
+}
+
+function updateLevelTwo(deltaTime) {
+  const level = game.levelTwo;
+  level.warningTime = Math.max(0, level.warningTime - deltaTime);
+  if (level.warningTime === 0) level.warningText = "";
 }
 
 function getCurrentLevelFourOre() {
@@ -1208,6 +1320,7 @@ function getCurrentLevelThreeOre() {
 
 function getCurrentOreForDensityFeedback() {
   if (game.currentLevel === 1) return getCurrentLevelOneOre();
+  if (game.currentLevel === 2) return getCurrentLevelTwoOre();
   if (game.currentLevel === 3) return getCurrentLevelThreeOre();
   if (game.currentLevel === 4) return getCurrentLevelFourOre();
   if (game.currentLevel === 5) return getCurrentLevelFiveOre();
@@ -1394,11 +1507,15 @@ function drawOreSpawn(ore) {
 function getOreSpawnTarget(ore) {
   const node = game.currentLevel === 5
     ? getLevelFiveRequiredNode(ore)
-    : ore.node;
-  const nodeX = game.currentLevel === 5 ? [400, 880, 640][node] : [410, 640, 640][node];
+    : game.currentLevel === 2
+      ? getLevelTwoRequiredNode(ore)
+      : ore.node;
+  const nodeX = game.currentLevel === 5
+    ? [400, 880, 640][node]
+    : [410, 640, 870][node];
   const nodeY = game.currentLevel === 5
     ? [350, 350, 440][node]
-    : game.currentLevel === 4 ? 330 : 300;
+    : game.currentLevel === 2 ? 350 : game.currentLevel === 4 ? 330 : 300;
   return { x: nodeX, y: nodeY - 42 };
 }
 
@@ -2754,7 +2871,7 @@ function drawHelpDialog() {
   drawText("In Level 1, match each ore to its required node and density.", 640, 350, 15, "#e1c49a");
   drawText("Press 1-3 for nodes. Press 7-9 for Light, Medium or Heavy drums.", 640, 390, 15, "#e1c49a");
   drawText("Level 3: dodge resin. Level 4/5 Stage 3: 4-6 select machines; R repairs.", 640, 430, 14, "#e1c49a");
-  drawText("Level 5 reverses each third Stage 2 activation; SPACE/E activate, ESC pauses.", 640, 460, 13, "#e1c49a");
+  drawText("Level 2 and Level 5 Stage 2 reverse every third activation; SPACE/E process, ESC pauses.", 640, 460, 12, "#e1c49a");
   drawButton({
     id: "close-help",
     label: "BACK TO MENU",
@@ -2826,6 +2943,7 @@ function drawLevelCard(level, x, y, width, height) {
       }
       game.currentLevel = level.number;
       if (level.number === 1) resetLevelOne();
+      if (level.number === 2) resetLevelTwo();
       if (level.number === 3) resetLevelThree();
       if (level.number === 4) resetLevelFour();
       if (level.number === 5) resetLevelFive();
@@ -2978,8 +3096,7 @@ function drawCentrifugeRotor(node, index) {
   }
 }
 
-function drawLevelFiveConveyor() {
-  const level = game.levelFive;
+function drawConveyorBelt(level) {
   const direction = level.conveyorDirection;
   const beltX = 320;
   const beltY = 258;
@@ -3052,10 +3169,20 @@ function drawLevelFiveConveyor() {
   context.restore();
 }
 
+function drawLevelTwoConveyor() {
+  drawConveyorBelt(game.levelTwo);
+}
+
+function drawLevelFiveConveyor() {
+  drawConveyorBelt(game.levelFive);
+}
+
 function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
-  if (game.currentLevel === 5) {
+  if (game.currentLevel === 2) {
+    drawLevelTwoConveyor();
+  } else if (game.currentLevel === 5) {
     drawAmberCore();
     if (getLevelFiveStage() === 2) drawLevelFiveConveyor();
   }
@@ -3070,6 +3197,26 @@ function drawPlayingScreen() {
       166,
       13,
       "#f1d59f",
+      600,
+    );
+  } else if (game.currentLevel === 2) {
+    const ore = getCurrentLevelTwoOre();
+    const requiredNode = getLevelTwoRequiredNode(ore);
+    drawText("MATCH NODE + DENSITY · CONVEYOR REVERSES EVERY THIRD ACTIVATION", 640, 145, 10, "#c0a37b", 600);
+    drawText(
+      `CURRENT ORE: ${ore.name}  ·  DENSITY: ${ore.density.toUpperCase()}  ·  ROUTE: NODE ${["A", "B", "C"][requiredNode]}`,
+      640,
+      166,
+      12,
+      "#f1d59f",
+      600,
+    );
+    drawText(
+      `PROCESS ${LEVEL_TWO_TARGET} ORES  ·  ERRORS ${game.levelTwo.mistakes + game.levelTwo.missed}/${LEVEL_TWO_MAX_ERRORS}  ·  ACTIVATIONS ${game.levelTwo.conveyorActivations % 3}/3`,
+      640,
+      187,
+      10,
+      "#c9ab7f",
       600,
     );
   } else if (game.currentLevel === 3) {
@@ -3170,6 +3317,7 @@ function drawPlayingScreen() {
   }
 
   if (game.currentLevel === 1) drawOreSpawn(getCurrentLevelOneOre());
+  if (game.currentLevel === 2) drawOreSpawn(getCurrentLevelTwoOre());
   if (game.currentLevel === 3) drawOreSpawn(getCurrentLevelThreeOre());
   if (game.currentLevel === 4) drawOreSpawn(getCurrentLevelFourOre());
   if (game.currentLevel === 5) drawOreSpawn(getCurrentLevelFiveOre());
@@ -3177,17 +3325,23 @@ function drawPlayingScreen() {
   const nodes = [
     {
       x: game.currentLevel === 5 ? 400 : 410,
-      y: game.currentLevel === 5 ? 350 : game.currentLevel === 4 ? 330 : 300,
+      y: game.currentLevel === 5 || game.currentLevel === 2
+        ? 350
+        : game.currentLevel === 4 ? 330 : 300,
       label: "NODE A",
     },
     {
       x: game.currentLevel === 5 ? 880 : 640,
-      y: game.currentLevel === 5 ? 350 : game.currentLevel === 4 ? 330 : 300,
+      y: game.currentLevel === 5 || game.currentLevel === 2
+        ? 350
+        : game.currentLevel === 4 ? 330 : 300,
       label: "NODE B",
     },
     {
-      x: 640,
-      y: game.currentLevel === 5 ? 440 : game.currentLevel === 4 ? 330 : 300,
+      x: game.currentLevel === 5 ? 640 : 870,
+      y: game.currentLevel === 5
+        ? 440
+        : game.currentLevel === 2 ? 350 : game.currentLevel === 4 ? 330 : 300,
       label: "NODE C",
     },
   ];
@@ -3415,7 +3569,19 @@ function drawPlayingScreen() {
       drawText("ARROWS / 1-3: NODE    7-9: DRUM    CLICK DRUM: SELECT    SPACE / E: ACTIVATE", 640, 558, 9, "#8f7a60", 500);
     }
   }
-  if (game.currentLevel === 3) {
+  if (game.currentLevel === 2) {
+    const level = game.levelTwo;
+    drawText(
+      level.warningTime > 0
+        ? level.warningText
+        : "ROUTE REVERSES AFTER EVERY THIRD ACTIVATION · WATCH THE CONVEYOR ARROWS",
+      640,
+      625,
+      10,
+      level.warningTime > 0 ? "#f4c76f" : "#9d8567",
+      level.warningTime > 0 ? 700 : 500,
+    );
+  } else if (game.currentLevel === 3) {
     const level = game.levelThree;
     const currentOre = getCurrentLevelThreeOre();
     if (level.feedbackTime > 0) {
@@ -3579,11 +3745,13 @@ function drawLevelCompleteScreen() {
   const hasNextLevel = game.currentLevel < LEVELS.length;
   drawStatePanel(
     "LEVEL COMPLETE",
-    game.currentLevel === 3
-      ? `RESIN STABLE  ·  ${game.levelThree.collected} ORES PROCESSED`
-      : game.currentLevel === 4
-        ? `ALL MACHINES OPERATIONAL  ·  ${game.levelFour.collected} ORES PROCESSED`
-        : `LEVEL ${game.currentLevel} CLEARED  ·  ${game.unlockedLevel} OF ${LEVELS.length} EXPEDITIONS UNLOCKED`,
+    game.currentLevel === 2
+      ? `CONVEYOR STABILIZED  ·  ${game.levelTwo.collected} ORES PROCESSED`
+      : game.currentLevel === 3
+        ? `RESIN STABLE  ·  ${game.levelThree.collected} ORES PROCESSED`
+        : game.currentLevel === 4
+          ? `ALL MACHINES OPERATIONAL  ·  ${game.levelFour.collected} ORES PROCESSED`
+          : `LEVEL ${game.currentLevel} CLEARED  ·  ${game.unlockedLevel} OF ${LEVELS.length} EXPEDITIONS UNLOCKED`,
   );
   drawText(
     `SUCCESSFUL ORES ${level.collected}/${record.target}  ·  WRONG ${level.mistakes}  ·  MISSED ${level.missed || 0}`,
@@ -3611,6 +3779,7 @@ function drawLevelCompleteScreen() {
       height: 52,
       onClick: () => {
         game.currentLevel += 1;
+        if (game.currentLevel === 2) resetLevelTwo();
         if (game.currentLevel === 3) resetLevelThree();
         if (game.currentLevel === 4) resetLevelFour();
         if (game.currentLevel === 5) resetLevelFive();
@@ -3641,7 +3810,20 @@ function drawLevelCompleteScreen() {
 }
 
 function drawGameOverScreen() {
-  if (game.currentLevel === 3) {
+  if (game.currentLevel === 2) {
+    drawStatePanel(
+      "CONVEYOR LOST SYNC",
+      "TOO MANY ORE ACTIONS WERE MISSED OR INCORRECT",
+    );
+    drawText(
+      `PROCESSED ${game.levelTwo.collected}/${LEVEL_TWO_TARGET}  ·  ERRORS ${game.levelTwo.mistakes + game.levelTwo.missed}/${LEVEL_TWO_MAX_ERRORS}`,
+      640,
+      350,
+      13,
+      "#e6b874",
+      600,
+    );
+  } else if (game.currentLevel === 3) {
     const pressureFailure = game.levelThree.resinPressure >= LEVEL_THREE_CRITICAL_PRESSURE;
     drawStatePanel(
       pressureFailure ? "RESIN PRESSURE CRITICAL" : "EXPEDITION OVERWHELMED",
@@ -3784,6 +3966,9 @@ function update(deltaTime) {
   }
   updateDustParticles(deltaTime);
   game.noticeTime = Math.max(0, game.noticeTime - deltaTime);
+  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 2) {
+    updateLevelTwo(deltaTime);
+  }
   if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
     updateLevelThreeHazards(deltaTime);
     if (game.state === GAME_STATES.PLAYING) {
@@ -4004,6 +4189,15 @@ function activateSelectedDrum() {
       playGameSound("incorrect");
       return;
     }
+    if (game.currentLevel === 2) {
+      game.centrifuge.activationCooldown = 0.55;
+      game.levelTwo.warningText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
+      game.levelTwo.warningTime = 1.5;
+      recordLevelTwoError("incorrect");
+      advanceLevelTwoConveyor();
+      playGameSound("incorrect");
+      return;
+    }
     if (game.currentLevel === 4) {
       game.centrifuge.activationCooldown = 0.55;
       game.levelFour.warningText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
@@ -4076,6 +4270,40 @@ function activateSelectedDrum() {
     level.warningTime = 1.5;
     playGameSound("incorrect");
     advanceLevelFiveConveyor(stage);
+    return;
+  }
+
+  if (game.currentLevel === 2) {
+    const level = game.levelTwo;
+    const ore = getCurrentLevelTwoOre();
+    const requiredNode = getLevelTwoRequiredNode(ore);
+    const correctCombination =
+      game.centrifuge.selectedNode === requiredNode
+      && game.centrifuge.selectedDrum === ore.density;
+    triggerCentrifugeActivation(correctCombination ? "correct" : "incorrect");
+    setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
+
+    if (correctCombination) {
+      level.collected += 1;
+      level.oreIndex += 1;
+      startOreAnimation();
+      game.centrifuge.feedbackKind = "correct";
+      game.centrifuge.feedbackText = `CORRECT · ${ore.name.toUpperCase()} PROCESSED`;
+      level.warningText = "";
+      level.warningTime = 0;
+      playGameSound("oreCollection");
+      advanceLevelTwoConveyor();
+      if (level.collected >= LEVEL_TWO_TARGET) game.completeLevel();
+      return;
+    }
+
+    recordLevelTwoError("incorrect");
+    game.centrifuge.feedbackKind = "incorrect";
+    game.centrifuge.feedbackText = `WRONG ROUTE · NODE ${["A", "B", "C"][requiredNode]} / ${ore.density.toUpperCase()}`;
+    level.warningText = "INCORRECT ORE ROUTE · MISTAKE COUNTED";
+    level.warningTime = 1.5;
+    playGameSound("incorrect");
+    advanceLevelTwoConveyor();
     return;
   }
 
