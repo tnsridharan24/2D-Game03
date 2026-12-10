@@ -13,6 +13,91 @@ const GAME_STATES = Object.freeze({
   GAME_OVER: "GAME_OVER",
 });
 
+const LEVEL_ONE_ORES = Object.freeze([
+  Object.freeze({ name: "Amber Dust", density: "light", node: 0 }),
+  Object.freeze({ name: "Ember Stone", density: "heavy", node: 2 }),
+  Object.freeze({ name: "Copper Resin", density: "medium", node: 1 }),
+  Object.freeze({ name: "Light Crystal", density: "light", node: 1 }),
+  Object.freeze({ name: "Dense Shard", density: "heavy", node: 0 }),
+  Object.freeze({ name: "Amber Pebble", density: "medium", node: 2 }),
+  Object.freeze({ name: "Sunlit Ore", density: "light", node: 2 }),
+  Object.freeze({ name: "Core Fragment", density: "heavy", node: 1 }),
+  Object.freeze({ name: "Vein Crystal", density: "medium", node: 0 }),
+  Object.freeze({ name: "Cavern Amber", density: "medium", node: 2 }),
+]);
+
+const LEVEL_ONE_TARGET = 10;
+const LEVEL_ONE_MAX_MISTAKES = 3;
+
+const LEVEL_THREE_ORES = Object.freeze([
+  Object.freeze({ name: "Resin Vein Shard", density: "medium", node: 1 }),
+  Object.freeze({ name: "Amber Flake", density: "light", node: 0 }),
+  Object.freeze({ name: "Hardened Geode", density: "heavy", node: 2 }),
+  Object.freeze({ name: "Glow Crystal", density: "light", node: 2 }),
+  Object.freeze({ name: "Resin Heart", density: "heavy", node: 1 }),
+  Object.freeze({ name: "Copper Bloom", density: "medium", node: 0 }),
+  Object.freeze({ name: "Cavern Pollen", density: "light", node: 1 }),
+  Object.freeze({ name: "Deepstone", density: "heavy", node: 0 }),
+  Object.freeze({ name: "Amber Kernel", density: "medium", node: 2 }),
+  Object.freeze({ name: "Sun Crystal", density: "light", node: 0 }),
+  Object.freeze({ name: "Resin Fossil", density: "heavy", node: 2 }),
+  Object.freeze({ name: "Vein Opal", density: "medium", node: 1 }),
+  Object.freeze({ name: "Dust Pearl", density: "light", node: 2 }),
+  Object.freeze({ name: "Iron Amber", density: "heavy", node: 1 }),
+  Object.freeze({ name: "Resin Bloom", density: "medium", node: 0 }),
+  Object.freeze({ name: "Lumen Chip", density: "light", node: 1 }),
+  Object.freeze({ name: "Cobalt Core", density: "heavy", node: 0 }),
+  Object.freeze({ name: "Amber Lens", density: "medium", node: 2 }),
+  Object.freeze({ name: "Soft Crystal", density: "light", node: 0 }),
+  Object.freeze({ name: "Awakening Nugget", density: "heavy", node: 2 }),
+]);
+
+const LEVEL_THREE_TARGET = 20;
+const LEVEL_THREE_MAX_ERRORS = 5;
+const LEVEL_THREE_START_PRESSURE = 15;
+const LEVEL_THREE_CRITICAL_PRESSURE = 100;
+const LEVEL_THREE_DANGER_PRESSURE = 70;
+const LEVEL_THREE_RESIN_HIT_PRESSURE = 24;
+const LEVEL_THREE_SUCCESS_PRESSURE_REDUCTION = 5;
+const LEVEL_THREE_ORE_TIME_LIMIT = 18;
+
+const LEVEL_FOUR_ORES = Object.freeze([
+  Object.freeze({ name: "Gearstone", density: "heavy", node: 0, machine: 0 }),
+  Object.freeze({ name: "Copper Flake", density: "light", node: 1, machine: 1 }),
+  Object.freeze({ name: "Iron Vein", density: "medium", node: 2, machine: 2 }),
+  Object.freeze({ name: "Amber Gear", density: "heavy", node: 1, machine: 2 }),
+  Object.freeze({ name: "Quartz Dust", density: "light", node: 0, machine: 1 }),
+  Object.freeze({ name: "Deep Copper", density: "medium", node: 1, machine: 0 }),
+  Object.freeze({ name: "Crank Crystal", density: "heavy", node: 2, machine: 1 }),
+  Object.freeze({ name: "Lumen Sand", density: "light", node: 2, machine: 0 }),
+  Object.freeze({ name: "Cavern Steel", density: "medium", node: 0, machine: 2 }),
+  Object.freeze({ name: "Amber Chip", density: "light", node: 1, machine: 0 }),
+  Object.freeze({ name: "Furnace Stone", density: "heavy", node: 0, machine: 2 }),
+  Object.freeze({ name: "Resin Pebble", density: "medium", node: 2, machine: 1 }),
+  Object.freeze({ name: "Glow Shard", density: "light", node: 0, machine: 2 }),
+  Object.freeze({ name: "Iron Heart", density: "heavy", node: 1, machine: 0 }),
+  Object.freeze({ name: "Copper Bloom", density: "medium", node: 1, machine: 2 }),
+  Object.freeze({ name: "Crystal Dust", density: "light", node: 2, machine: 1 }),
+  Object.freeze({ name: "Basalt Core", density: "heavy", node: 2, machine: 0 }),
+  Object.freeze({ name: "Amber Sliver", density: "medium", node: 0, machine: 1 }),
+  Object.freeze({ name: "Lumen Pearl", density: "light", node: 1, machine: 2 }),
+  Object.freeze({ name: "Iron Geode", density: "heavy", node: 0, machine: 1 }),
+  Object.freeze({ name: "Vein Opal", density: "medium", node: 2, machine: 0 }),
+  Object.freeze({ name: "Soft Crystal", density: "light", node: 0, machine: 0 }),
+  Object.freeze({ name: "Forge Nugget", density: "heavy", node: 1, machine: 1 }),
+  Object.freeze({ name: "Amber Kernel", density: "medium", node: 1, machine: 2 }),
+  Object.freeze({ name: "Centrifuge Core", density: "heavy", node: 2, machine: 2 }),
+]);
+
+const LEVEL_FOUR_TARGET = 25;
+const LEVEL_FOUR_MAX_ERRORS = 5;
+const LEVEL_FOUR_ORE_TIME_LIMIT = 18;
+const LEVEL_FOUR_REPAIR_DURATION = 2.5;
+const LEVEL_FOUR_REPAIR_AMOUNT = 50;
+const LEVEL_FOUR_FAULT_DAMAGE = 25;
+const LEVEL_FOUR_FAULT_DAMAGE_RATE = 6;
+const LEVEL_FOUR_WRONG_DAMAGE = 12;
+
 const COLORS = Object.freeze({
   amber: "#d99742",
   paleAmber: "#e9c184",
@@ -74,6 +159,48 @@ const game = {
   notice: "",
   noticeTime: 0,
   audioContext: null,
+  centrifuge: {
+    selectedNode: 0,
+    selectedDrum: null,
+    activationCooldown: 0,
+    feedbackTime: 0,
+    feedbackText: "",
+    feedbackKind: "",
+  },
+  levelOne: {
+    oreIndex: 0,
+    collected: 0,
+    mistakes: 0,
+  },
+  levelThree: {
+    oreIndex: 0,
+    collected: 0,
+    mistakes: 0,
+    missed: 0,
+    oreTimeRemaining: LEVEL_THREE_ORE_TIME_LIMIT,
+    resinPressure: LEVEL_THREE_START_PRESSURE,
+    resinSpawnTimer: 1.8,
+    resinDrops: [],
+    resinParticles: [],
+    hitFlashTime: 0,
+    feedbackText: "",
+    feedbackTime: 0,
+  },
+  levelFour: {
+    oreIndex: 0,
+    collected: 0,
+    mistakes: 0,
+    missed: 0,
+    oreTimeRemaining: LEVEL_FOUR_ORE_TIME_LIMIT,
+    selectedMachine: 0,
+    machines: [],
+    breakdownTimer: 8,
+    repairMachineIndex: null,
+    repairProgress: 0,
+    sparks: [],
+    warningText: "",
+    warningTime: 0,
+  },
   input: {
     keys: new Set(),
     mouse: {
@@ -108,7 +235,450 @@ const game = {
     this.setState(GAME_STATES.LEVEL_COMPLETE);
     return true;
   },
+
+  failLevel() {
+    if (this.state !== GAME_STATES.PLAYING) return false;
+    this.setState(GAME_STATES.GAME_OVER);
+    return true;
+  },
 };
+
+function resetLevelOne() {
+  game.levelOne.oreIndex = 0;
+  game.levelOne.collected = 0;
+  game.levelOne.mistakes = 0;
+  game.centrifuge.selectedNode = 0;
+  game.centrifuge.selectedDrum = null;
+  game.centrifuge.activationCooldown = 0;
+  game.centrifuge.feedbackTime = 0;
+  game.centrifuge.feedbackText = "";
+  game.centrifuge.feedbackKind = "";
+}
+
+function resetLevelThree() {
+  game.levelThree.oreIndex = 0;
+  game.levelThree.collected = 0;
+  game.levelThree.mistakes = 0;
+  game.levelThree.missed = 0;
+  game.levelThree.oreTimeRemaining = LEVEL_THREE_ORE_TIME_LIMIT;
+  game.levelThree.resinPressure = LEVEL_THREE_START_PRESSURE;
+  game.levelThree.resinSpawnTimer = 1.8;
+  game.levelThree.resinDrops = [];
+  game.levelThree.resinParticles = [];
+  game.levelThree.hitFlashTime = 0;
+  game.levelThree.feedbackText = "";
+  game.levelThree.feedbackTime = 0;
+  game.centrifuge.selectedNode = 0;
+  game.centrifuge.selectedDrum = null;
+  game.centrifuge.activationCooldown = 0;
+  game.centrifuge.feedbackTime = 0;
+  game.centrifuge.feedbackText = "";
+  game.centrifuge.feedbackKind = "";
+}
+
+function resetLevelFour() {
+  game.levelFour.oreIndex = 0;
+  game.levelFour.collected = 0;
+  game.levelFour.mistakes = 0;
+  game.levelFour.missed = 0;
+  game.levelFour.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
+  game.levelFour.selectedMachine = 0;
+  game.levelFour.machines = ["A", "B", "C"].map((name) => ({
+    name,
+    damage: 0,
+    malfunctioning: false,
+  }));
+  game.levelFour.breakdownTimer = 7 + Math.random() * 4;
+  game.levelFour.repairMachineIndex = null;
+  game.levelFour.repairProgress = 0;
+  game.levelFour.sparks = [];
+  game.levelFour.warningText = "";
+  game.levelFour.warningTime = 0;
+  game.centrifuge.selectedNode = 0;
+  game.centrifuge.selectedDrum = null;
+  game.centrifuge.activationCooldown = 0;
+  game.centrifuge.feedbackTime = 0;
+  game.centrifuge.feedbackText = "";
+  game.centrifuge.feedbackKind = "";
+}
+
+function getCurrentLevelFourOre() {
+  return LEVEL_FOUR_ORES[game.levelFour.oreIndex % LEVEL_FOUR_ORES.length];
+}
+
+function recordLevelFourError(kind) {
+  if (kind === "missed") {
+    game.levelFour.missed += 1;
+  } else {
+    game.levelFour.mistakes += 1;
+  }
+  if (game.levelFour.mistakes + game.levelFour.missed >= LEVEL_FOUR_MAX_ERRORS) {
+    game.failLevel();
+  }
+}
+
+function addMachineSparks(machineIndex, count = 12) {
+  const centerX = [425, 640, 855][machineIndex];
+  const level = game.levelFour;
+  for (let index = 0; index < count; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 25 + Math.random() * 95;
+    level.sparks.push({
+      x: centerX + (Math.random() - 0.5) * 70,
+      y: 242 + (Math.random() - 0.5) * 12,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 20,
+      life: 0.35 + Math.random() * 0.5,
+    });
+  }
+}
+
+function startMechanicalBreakdown() {
+  const level = game.levelFour;
+  const availableMachines = level.machines
+    .map((machine, index) => ({ machine, index }))
+    .filter(({ machine, index }) =>
+      !machine.malfunctioning && level.repairMachineIndex !== index
+    );
+  if (availableMachines.length === 0) return false;
+
+  const { machine, index } = availableMachines[
+    Math.floor(Math.random() * availableMachines.length)
+  ];
+  machine.malfunctioning = true;
+  machine.damage = Math.min(100, machine.damage + LEVEL_FOUR_FAULT_DAMAGE);
+  level.warningText = `MACHINE ${machine.name} MALFUNCTION · SELECT IT AND PRESS R TO REPAIR`;
+  level.warningTime = 3;
+  addMachineSparks(index, 18);
+  playUiSound(200);
+  if (machine.damage >= 100) game.failLevel();
+  return true;
+}
+
+function beginMachineRepair() {
+  const level = game.levelFour;
+  const machineIndex = level.selectedMachine;
+  const machine = level.machines[machineIndex];
+  if (level.repairMachineIndex !== null) {
+    level.warningText = "REPAIR ALREADY IN PROGRESS";
+    level.warningTime = 1.5;
+    return;
+  }
+  if (!machine.malfunctioning && machine.damage === 0) {
+    level.warningText = `MACHINE ${machine.name} IS ALREADY OPERATIONAL`;
+    level.warningTime = 1.5;
+    return;
+  }
+
+  level.repairMachineIndex = machineIndex;
+  level.repairProgress = 0;
+  level.warningText = `REPAIRING MACHINE ${machine.name}`;
+  level.warningTime = 1.5;
+  addMachineSparks(machineIndex, 8);
+}
+
+function updateLevelFour(deltaTime) {
+  const level = game.levelFour;
+  level.oreTimeRemaining -= deltaTime;
+  level.breakdownTimer -= deltaTime;
+  level.warningTime = Math.max(0, level.warningTime - deltaTime);
+  if (level.warningTime === 0) level.warningText = "";
+
+  if (level.breakdownTimer <= 0) {
+    startMechanicalBreakdown();
+    level.breakdownTimer = 7 + Math.random() * 5;
+  }
+  if (game.state !== GAME_STATES.PLAYING) return;
+
+  level.machines.forEach((machine, index) => {
+    if (
+      machine.malfunctioning
+      && level.repairMachineIndex !== index
+    ) {
+      machine.damage = Math.min(
+        100,
+        machine.damage + LEVEL_FOUR_FAULT_DAMAGE_RATE * deltaTime,
+      );
+      if (machine.damage >= 100) {
+        level.warningText = `MACHINE ${machine.name} DESTROYED`;
+        game.failLevel();
+      }
+    }
+  });
+  if (game.state !== GAME_STATES.PLAYING) return;
+
+  if (level.repairMachineIndex !== null) {
+    level.repairProgress = Math.min(
+      LEVEL_FOUR_REPAIR_DURATION,
+      level.repairProgress + deltaTime,
+    );
+    if (level.repairProgress >= LEVEL_FOUR_REPAIR_DURATION) {
+      const machineIndex = level.repairMachineIndex;
+      const machine = level.machines[machineIndex];
+      machine.damage = Math.max(0, machine.damage - LEVEL_FOUR_REPAIR_AMOUNT);
+      machine.malfunctioning = false;
+      addMachineSparks(machineIndex, 16);
+      level.warningText = `MACHINE ${machine.name} REPAIRED`;
+      level.warningTime = 2;
+      level.repairMachineIndex = null;
+      level.repairProgress = 0;
+      playUiSound(760);
+    }
+  }
+
+  level.sparks = level.sparks.filter((spark) => {
+    spark.x += spark.vx * deltaTime;
+    spark.y += spark.vy * deltaTime;
+    spark.vy += 150 * deltaTime;
+    spark.life -= deltaTime;
+    return spark.life > 0;
+  });
+
+  if (level.oreTimeRemaining <= 0) {
+    recordLevelFourError("missed");
+    if (game.state === GAME_STATES.PLAYING) {
+      level.oreIndex += 1;
+      level.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
+      level.warningText = "ORE MISSED · A NEW ORE IS INCOMING";
+      level.warningTime = 1.6;
+    }
+  }
+}
+
+function advanceLevelThreeOre() {
+  game.levelThree.oreIndex += 1;
+  game.levelThree.oreTimeRemaining = LEVEL_THREE_ORE_TIME_LIMIT;
+}
+
+function getCurrentLevelThreeOre() {
+  return LEVEL_THREE_ORES[game.levelThree.oreIndex % LEVEL_THREE_ORES.length];
+}
+
+function recordLevelThreeError(kind) {
+  if (kind === "missed") {
+    game.levelThree.missed += 1;
+  } else {
+    game.levelThree.mistakes += 1;
+  }
+
+  const totalErrors = game.levelThree.mistakes + game.levelThree.missed;
+  if (totalErrors >= LEVEL_THREE_MAX_ERRORS) {
+    game.failLevel();
+  }
+}
+
+function createResinImpact(x, y) {
+  const level = game.levelThree;
+  level.resinPressure = Math.min(
+    LEVEL_THREE_CRITICAL_PRESSURE,
+    level.resinPressure + LEVEL_THREE_RESIN_HIT_PRESSURE,
+  );
+  level.hitFlashTime = 0.45;
+  level.feedbackTime = 1.6;
+  level.feedbackText = `RESIN HIT · PRESSURE ${level.resinPressure}%`;
+  level.resinParticles.push(...Array.from({ length: 14 }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 35 + Math.random() * 115;
+    return {
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      life: 0.7 + Math.random() * 0.45,
+      size: 2 + Math.random() * 4,
+    };
+  }));
+  playUiSound(180);
+
+  if (level.resinPressure >= LEVEL_THREE_CRITICAL_PRESSURE) {
+    level.feedbackText = "RESIN PRESSURE CRITICAL";
+    game.failLevel();
+  } else if (level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE) {
+    level.feedbackText = `DANGER · RESIN PRESSURE ${level.resinPressure}%`;
+  }
+}
+
+function updateLevelThreeHazards(deltaTime) {
+  const level = game.levelThree;
+  level.resinSpawnTimer -= deltaTime;
+  if (level.resinSpawnTimer <= 0) {
+    level.resinDrops.push({
+      x: 340 + Math.random() * 600,
+      y: 190,
+      radius: 9 + Math.random() * 5,
+      speed: 105 + Math.random() * 55,
+      sway: Math.random() * Math.PI * 2,
+      swaySpeed: 1.2 + Math.random() * 1.4,
+    });
+    level.resinSpawnTimer = 1.6 + Math.random() * 1.5;
+  }
+
+  const nodeX = [410, 640, 870][game.centrifuge.selectedNode];
+  const nodeY = 300;
+  level.resinDrops = level.resinDrops.filter((drop) => {
+    if (game.state !== GAME_STATES.PLAYING) return false;
+    drop.y += drop.speed * deltaTime;
+    drop.sway += drop.swaySpeed * deltaTime;
+    drop.x += Math.sin(drop.sway) * 22 * deltaTime;
+    const dx = drop.x - nodeX;
+    const dy = drop.y - nodeY;
+    const collisionRadius = 48 + drop.radius;
+    if (dx * dx + dy * dy <= collisionRadius * collisionRadius) {
+      createResinImpact(drop.x, drop.y);
+      return false;
+    }
+    return drop.y < LOGICAL_HEIGHT + drop.radius;
+  });
+
+  level.resinParticles = level.resinParticles.filter((particle) => {
+    particle.x += particle.vx * deltaTime;
+    particle.y += particle.vy * deltaTime;
+    particle.vy += 180 * deltaTime;
+    particle.life -= deltaTime;
+    return particle.life > 0;
+  });
+  level.hitFlashTime = Math.max(0, level.hitFlashTime - deltaTime);
+  level.feedbackTime = Math.max(0, level.feedbackTime - deltaTime);
+  if (level.feedbackTime === 0) level.feedbackText = "";
+}
+
+function drawLevelThreeHazards() {
+  const level = game.levelThree;
+  level.resinDrops.forEach((drop) => {
+    context.save();
+    const glow = context.createRadialGradient(
+      drop.x,
+      drop.y,
+      1,
+      drop.x,
+      drop.y,
+      drop.radius * 2.4,
+    );
+    glow.addColorStop(0, "rgba(255, 202, 103, 0.88)");
+    glow.addColorStop(0.5, "rgba(212, 125, 44, 0.48)");
+    glow.addColorStop(1, "rgba(168, 83, 27, 0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(drop.x, drop.y, drop.radius * 2.4, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#d98737";
+    context.beginPath();
+    context.ellipse(drop.x, drop.y, drop.radius * 0.72, drop.radius, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "rgba(255, 225, 160, 0.85)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(drop.x - drop.radius * 0.25, drop.y - drop.radius * 0.45);
+    context.lineTo(drop.x + drop.radius * 0.15, drop.y + drop.radius * 0.35);
+    context.stroke();
+    context.restore();
+  });
+
+  level.resinParticles.forEach((particle) => {
+    context.save();
+    context.globalAlpha = Math.min(1, particle.life * 1.5);
+    context.fillStyle = "#ffc66b";
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
+function drawLevelFourMachines() {
+  const level = game.levelFour;
+  const cards = [
+    { x: 335, machineIndex: 0 },
+    { x: 550, machineIndex: 1 },
+    { x: 765, machineIndex: 2 },
+  ];
+  game.centrifuge.machineBounds = cards.map(({ x, machineIndex }) => ({
+    x,
+    y: 205,
+    width: 180,
+    height: 48,
+    machineIndex,
+  }));
+
+  cards.forEach(({ x, machineIndex }) => {
+    const machine = level.machines[machineIndex];
+    const selected = level.selectedMachine === machineIndex;
+    const repairing = level.repairMachineIndex === machineIndex;
+    const status = repairing
+      ? "REPAIRING"
+      : machine.malfunctioning
+        ? "MALFUNCTION"
+        : machine.damage >= 70
+          ? "STRESSED"
+          : "ONLINE";
+    const statusColor = machine.malfunctioning
+      ? "#ff795e"
+      : repairing
+        ? "#f5c66f"
+        : machine.damage >= 70
+          ? "#e5a84e"
+          : "#a8bd79";
+    const barWidth = 136;
+
+    context.save();
+    roundRectPath(x, 205, 180, 48, 7);
+    context.fillStyle = selected ? "rgba(91, 61, 31, 0.96)" : "rgba(31, 25, 19, 0.94)";
+    context.fill();
+    context.strokeStyle = machine.malfunctioning
+      ? "#f0785d"
+      : selected
+        ? "#f3bd68"
+        : "rgba(209, 157, 85, 0.42)";
+    context.lineWidth = selected || machine.malfunctioning ? 2 : 1;
+    context.stroke();
+    drawText(
+      `MACHINE ${machine.name}  ·  ${status}`,
+      x + 90,
+      216,
+      9,
+      statusColor,
+      700,
+    );
+    drawText(
+      `${Math.round(machine.damage)}% DAMAGE`,
+      x + 90,
+      229,
+      8,
+      "#cbb08b",
+      500,
+    );
+    roundRectPath(x + 22, 237, barWidth, 7, 3);
+    context.fillStyle = "rgba(9, 8, 7, 0.9)";
+    context.fill();
+    roundRectPath(x + 23, 238, (barWidth - 2) * machine.damage / 100, 5, 2);
+    context.fillStyle = machine.damage >= 70 ? "#d95d49" : "#c58a42";
+    context.fill();
+    if (repairing) {
+      roundRectPath(
+        x + 23,
+        246,
+        (barWidth - 2) * level.repairProgress / LEVEL_FOUR_REPAIR_DURATION,
+        3,
+        1,
+      );
+      context.fillStyle = "#f5c66f";
+      context.fill();
+    }
+    context.restore();
+  });
+
+  level.sparks.forEach((spark) => {
+    context.save();
+    context.globalAlpha = Math.min(1, spark.life * 2);
+    context.strokeStyle = "#ffc56b";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(spark.x - 3, spark.y + 3);
+    context.lineTo(spark.x + 3, spark.y - 3);
+    context.stroke();
+    context.restore();
+  });
+}
 
 function buildCavernBackdrop() {
   const environmentContext = environmentCanvas.getContext("2d");
@@ -879,14 +1449,15 @@ function drawDialogFrame(title, subtitle) {
 function drawHelpDialog() {
   drawDialogFrame("HOW TO PLAY", "A FEW NOTES BEFORE YOU DESCEND");
   drawText("Choose any unlocked expedition to enter the cavern.", 640, 310, 15, "#e1c49a");
-  drawText("Use the on-screen controls to complete this prototype run.", 640, 350, 15, "#e1c49a");
-  drawText("Press ESC to pause during an expedition.", 640, 390, 15, "#e1c49a");
-  drawText("Complete a level to unlock the next cavern.", 640, 430, 15, "#e1c49a");
+  drawText("In Level 1, match each ore to its required node and density.", 640, 350, 15, "#e1c49a");
+  drawText("Press 1-3 for nodes. Press 7-9 for Light, Medium or Heavy drums.", 640, 390, 15, "#e1c49a");
+  drawText("Level 3: switch nodes to dodge resin. Level 4: 4-6 select machines; R repairs.", 640, 430, 14, "#e1c49a");
+  drawText("Press SPACE or E to activate; use ESC to pause.", 640, 460, 15, "#e1c49a");
   drawButton({
     id: "close-help",
     label: "BACK TO MENU",
     x: 490,
-    y: 480,
+    y: 500,
     width: 300,
     height: 52,
     onClick: () => { game.activeDialog = null; },
@@ -952,6 +1523,9 @@ function drawLevelCard(level, x, y, width, height) {
         return;
       }
       game.currentLevel = level.number;
+      if (level.number === 1) resetLevelOne();
+      if (level.number === 3) resetLevelThree();
+      if (level.number === 4) resetLevelFour();
       game.setState(GAME_STATES.INTRO);
     },
   }) - 1;
@@ -1032,17 +1606,250 @@ function drawIntroScreen() {
 function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
-  drawText("The prototype expedition is ready. Complete this demo run to record a clear.", 640, 151, 12, "#c0a37b");
-  drawButton({
-    id: "complete-level",
-    label: "COMPLETE DEMO RUN",
-    x: 490,
-    y: 568,
-    width: 300,
-    height: 56,
-    onClick: () => { game.completeLevel(); },
+  if (game.currentLevel === 3) drawLevelThreeHazards();
+
+  if (game.currentLevel === 1) {
+    const ore = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+    const requiredDensity = ore.density.toUpperCase();
+    drawText("SEPARATE THE INCOMING ORE", 640, 145, 11, "#c0a37b", 600);
+    drawText(
+      `CURRENT ORE: ${ore.name}  ·  REQUIRED: NODE ${["A", "B", "C"][ore.node]} / ${requiredDensity}`,
+      640,
+      166,
+      13,
+      "#f1d59f",
+      600,
+    );
+  } else if (game.currentLevel === 3) {
+    const ore = getCurrentLevelThreeOre();
+    const remainingErrors = LEVEL_THREE_MAX_ERRORS
+      - game.levelThree.mistakes
+      - game.levelThree.missed;
+    drawText("MATCH NODE + DENSITY · WATCH THE SELECTED NODE FOR FALLING RESIN", 640, 145, 10, "#c0a37b", 600);
+    drawText(
+      `CURRENT ORE: ${ore.name}  ·  DENSITY: ${ore.density.toUpperCase()}  ·  ROUTE: NODE ${["A", "B", "C"][ore.node]}`,
+      640,
+      166,
+      12,
+      "#f1d59f",
+      600,
+    );
+    drawText(
+      `PROCESS ${LEVEL_THREE_TARGET} ORES  ·  ERRORS LEFT ${remainingErrors}  ·  ORE TIME ${Math.ceil(game.levelThree.oreTimeRemaining)}s`,
+      640,
+      187,
+      10,
+      "#c9ab7f",
+      600,
+    );
+    const pressure = game.levelThree.resinPressure;
+    const pressureColor = pressure >= LEVEL_THREE_DANGER_PRESSURE ? "#e56d4e" : "#d99742";
+    drawText(
+      `RESIN PRESSURE ${pressure}%`,
+      410,
+      215,
+      10,
+      pressure >= LEVEL_THREE_DANGER_PRESSURE ? "#ff8669" : "#c9ab7f",
+      700,
+      "left",
+    );
+    roundRectPath(410, 226, 460, 12, 6);
+    context.fillStyle = "rgba(12, 9, 7, 0.9)";
+    context.fill();
+    roundRectPath(412, 228, 456 * pressure / LEVEL_THREE_CRITICAL_PRESSURE, 8, 4);
+    context.fillStyle = pressureColor;
+    context.fill();
+    if (pressure >= LEVEL_THREE_DANGER_PRESSURE) {
+      drawText("DANGER — KEEP RESIN BELOW 100%", 640, 248, 10, "#ff8669", 700);
+    }
+  } else if (game.currentLevel === 4) {
+    const ore = getCurrentLevelFourOre();
+    drawText("CHOOSE THE REQUIRED MACHINE, NODE AND DENSITY · REPAIR FAULTS WITH R", 640, 145, 10, "#c0a37b", 600);
+    drawText(
+      `CURRENT ORE: ${ore.name}  ·  DENSITY: ${ore.density.toUpperCase()}  ·  NODE ${["A", "B", "C"][ore.node]}  ·  MACHINE ${["A", "B", "C"][ore.machine]}`,
+      640,
+      166,
+      11,
+      "#f1d59f",
+      600,
+    );
+    drawText(
+      `PROCESS ${LEVEL_FOUR_TARGET} ORES  ·  ERRORS ${game.levelFour.mistakes + game.levelFour.missed}/${LEVEL_FOUR_MAX_ERRORS}  ·  ORE TIME ${Math.ceil(game.levelFour.oreTimeRemaining)}s`,
+      640,
+      187,
+      10,
+      "#c9ab7f",
+      600,
+    );
+  } else {
+    drawText("Select a centrifuge node and density drum.", 640, 151, 12, "#c0a37b");
+  }
+
+  const nodes = [
+    { x: 410, y: game.currentLevel === 4 ? 330 : 300, label: "NODE A" },
+    { x: 640, y: game.currentLevel === 4 ? 330 : 300, label: "NODE B" },
+    { x: 870, y: game.currentLevel === 4 ? 330 : 300, label: "NODE C" },
+  ];
+  const drums = [
+    { id: "light", label: "LIGHT", x: 400, y: 448, width: 170, height: 76, density: "LOW" },
+    { id: "medium", label: "MEDIUM", x: 555, y: 448, width: 170, height: 76, density: "MID" },
+    { id: "heavy", label: "HEAVY", x: 710, y: 448, width: 170, height: 76, density: "HIGH" },
+  ];
+
+  game.centrifuge.nodeBounds = nodes.map((node) => ({
+    x: node.x - 58,
+    y: node.y - 58,
+    width: 116,
+    height: 116,
+  }));
+  game.centrifuge.drumBounds = drums.map((drum) => ({
+    id: drum.id,
+    x: drum.x,
+    y: drum.y,
+    width: drum.width,
+    height: drum.height,
+  }));
+  if (game.currentLevel === 4) drawLevelFourMachines();
+
+  context.save();
+  context.strokeStyle = "rgba(217, 151, 66, 0.34)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(nodes[0].x, nodes[0].y);
+  context.lineTo(nodes[1].x, nodes[1].y);
+  context.lineTo(nodes[2].x, nodes[2].y);
+  context.stroke();
+  context.restore();
+
+  nodes.forEach((node, index) => {
+    const selected = game.centrifuge.selectedNode === index;
+    const hover = game.input.mouse.inside
+      && isPointInside(game.input.mouse, game.centrifuge.nodeBounds[index]);
+    context.save();
+    context.beginPath();
+    context.arc(node.x, node.y, selected ? 58 : 48, 0, Math.PI * 2);
+    context.fillStyle = selected ? "rgba(217, 151, 66, 0.22)" : "rgba(48, 37, 27, 0.92)";
+    context.fill();
+    context.strokeStyle = selected || hover ? "#ffd58a" : "rgba(217, 151, 66, 0.58)";
+    context.lineWidth = selected ? 5 : hover ? 3 : 2;
+    if (selected) {
+      context.shadowColor = "rgba(255, 190, 82, 0.75)";
+      context.shadowBlur = 18;
+    }
+    context.stroke();
+    context.beginPath();
+    context.arc(node.x, node.y, 25, 0, Math.PI * 2);
+    context.fillStyle = selected ? "#b76d29" : "#57422e";
+    context.fill();
+    context.strokeStyle = selected ? "#ffe1a2" : "#9d7a50";
+    context.stroke();
+    context.restore();
+    drawText(node.label, node.x, node.y + 78, 10, selected ? "#f2c778" : "#b79b76", 600);
   });
+
+  drums.forEach((drum) => {
+    const selected = game.centrifuge.selectedDrum === drum.id;
+    const hover = game.input.mouse.inside
+      && isPointInside(game.input.mouse, game.centrifuge.drumBounds.find((bounds) => bounds.id === drum.id));
+    context.save();
+    roundRectPath(drum.x, drum.y, drum.width, drum.height, 10);
+    context.fillStyle = selected ? "rgba(121, 74, 31, 0.96)" : "rgba(38, 30, 22, 0.96)";
+    context.fill();
+    context.strokeStyle = selected || hover ? "#ffd58a" : "rgba(217, 151, 66, 0.48)";
+    context.lineWidth = selected ? 3 : 1.5;
+    if (selected) {
+      context.shadowColor = "rgba(255, 184, 72, 0.58)";
+      context.shadowBlur = 14;
+    }
+    context.stroke();
+    context.restore();
+    drawText(drum.label, drum.x + drum.width / 2, drum.y + 27, 14, selected ? "#fff0bd" : "#d8bc90", 600);
+    drawText(drum.density, drum.x + drum.width / 2, drum.y + 51, 9, "#9c8060", 600);
+  });
+
+  if (game.centrifuge.feedbackTime > 0) {
+    const pulse = 0.4 + Math.sin(game.elapsedTime * 12) * 0.18;
+    context.save();
+    context.globalAlpha = pulse;
+    context.strokeStyle = game.centrifuge.feedbackKind === "correct"
+      ? "#a7d36f"
+      : game.centrifuge.feedbackKind === "incorrect"
+        ? "#e77860"
+        : "#ffd58a";
+    context.lineWidth = 4;
+    const selectedDrum = drums.find((drum) => drum.id === game.centrifuge.selectedDrum);
+    if (selectedDrum) {
+      roundRectPath(selectedDrum.x - 6, selectedDrum.y - 6, selectedDrum.width + 12, selectedDrum.height + 12, 13);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  const nodeLabel = nodes[game.centrifuge.selectedNode].label;
+  const drumLabel = game.centrifuge.selectedDrum
+    ? drums.find((drum) => drum.id === game.centrifuge.selectedDrum).label
+    : "NONE";
+  drawText(`${nodeLabel}  /  DRUM  ${drumLabel}`, 640, 538, 11, "#d4b483", 600);
+  if (game.centrifuge.feedbackText) {
+    drawText(game.centrifuge.feedbackText, 640, 558, 11, "#f4c76f", 600);
+  } else {
+    drawText("ARROWS / 1-3: NODE    7-9: DRUM    CLICK DRUM: SELECT    SPACE / E: ACTIVATE", 640, 558, 9, "#8f7a60", 500);
+  }
+  if (game.currentLevel === 1) {
+    drawText(
+      `COLLECTED ${game.levelOne.collected} / ${LEVEL_ONE_TARGET}    MISTAKES ${game.levelOne.mistakes} / ${LEVEL_ONE_MAX_MISTAKES}`,
+      640,
+      598,
+      11,
+      "#d4b483",
+      600,
+    );
+  } else if (game.currentLevel === 3) {
+    const level = game.levelThree;
+    const currentOre = getCurrentLevelThreeOre();
+    drawText(
+      `PROCESSED ${level.collected} / ${LEVEL_THREE_TARGET}    WRONG ${level.mistakes}    MISSED ${level.missed}`,
+      640,
+      598,
+      11,
+      "#d4b483",
+      600,
+    );
+    if (level.feedbackTime > 0) {
+      drawText(level.feedbackText, 640, 625, 10, level.resinPressure >= LEVEL_THREE_DANGER_PRESSURE ? "#ff8669" : "#f4c76f", 600);
+    } else {
+      drawText(`CURRENT: ${currentOre.name} / ${currentOre.density.toUpperCase()} · SPACE / E TO PROCESS`, 640, 625, 10, "#9d8567", 500);
+    }
+  } else if (game.currentLevel === 4) {
+    const level = game.levelFour;
+    drawText(
+      `PROCESSED ${level.collected} / ${LEVEL_FOUR_TARGET}    WRONG ${level.mistakes}    MISSED ${level.missed}`,
+      640,
+      598,
+      11,
+      "#d4b483",
+      600,
+    );
+    drawText(
+      level.warningTime > 0
+        ? level.warningText
+        : "MACHINE 4-6 / CLICK · NODE 1-3 / ARROWS · DRUM 7-9 / CLICK · R REPAIR · SPACE / E PROCESS",
+      640,
+      625,
+      9,
+      level.warningTime > 0 ? "#ff8669" : "#9d8567",
+      level.warningTime > 0 ? 700 : 500,
+    );
+  } else {
+    drawText("PROTOTYPE EXPEDITION", 640, 598, 10, "#9d8567", 600);
+  }
   drawText("ESC  ·  PAUSE", 640, 650, 10, "#9d8567");
+  if (game.currentLevel === 3 && game.levelThree.hitFlashTime > 0) {
+    context.save();
+    context.fillStyle = `rgba(236, 104, 55, ${game.levelThree.hitFlashTime * 0.18})`;
+    context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    context.restore();
+  }
 }
 
 function drawPausedScreen() {
@@ -1072,7 +1879,11 @@ function drawLevelCompleteScreen() {
   const hasNextLevel = game.currentLevel < LEVELS.length;
   drawStatePanel(
     "LEVEL COMPLETE",
-    `LEVEL ${game.currentLevel} CLEARED  ·  ${game.unlockedLevel} OF ${LEVELS.length} EXPEDITIONS UNLOCKED`,
+    game.currentLevel === 3
+      ? `RESIN STABLE  ·  ${game.levelThree.collected} ORES PROCESSED`
+      : game.currentLevel === 4
+        ? `ALL MACHINES OPERATIONAL  ·  ${game.levelFour.collected} ORES PROCESSED`
+        : `LEVEL ${game.currentLevel} CLEARED  ·  ${game.unlockedLevel} OF ${LEVELS.length} EXPEDITIONS UNLOCKED`,
   );
   if (hasNextLevel) {
     drawButton({
@@ -1084,6 +1895,8 @@ function drawLevelCompleteScreen() {
       height: 52,
       onClick: () => {
         game.currentLevel += 1;
+        if (game.currentLevel === 3) resetLevelThree();
+        if (game.currentLevel === 4) resetLevelFour();
         game.setState(GAME_STATES.INTRO);
       },
     });
@@ -1111,7 +1924,41 @@ function drawLevelCompleteScreen() {
 }
 
 function drawGameOverScreen() {
-  drawStatePanel("EXPEDITION ENDED", "THE CAVERN WILL BE HERE WHEN YOU ARE READY");
+  if (game.currentLevel === 3) {
+    const pressureFailure = game.levelThree.resinPressure >= LEVEL_THREE_CRITICAL_PRESSURE;
+    drawStatePanel(
+      pressureFailure ? "RESIN PRESSURE CRITICAL" : "EXPEDITION OVERWHELMED",
+      pressureFailure
+        ? "THE HARDENED RESIN HAS SEALED THE CENTRIFUGE"
+        : "TOO MANY ORE ACTIONS WERE MISSED OR INCORRECT",
+    );
+    drawText(
+      `PRESSURE ${game.levelThree.resinPressure}%  ·  ERRORS ${game.levelThree.mistakes + game.levelThree.missed}/${LEVEL_THREE_MAX_ERRORS}`,
+      640,
+      350,
+      13,
+      "#e6b874",
+      600,
+    );
+  } else if (game.currentLevel === 4) {
+    const criticalMachine = game.levelFour.machines.find((machine) => machine.damage >= 100);
+    drawStatePanel(
+      criticalMachine ? "MACHINE DESTROYED" : "EXPEDITION OVERWHELMED",
+      criticalMachine
+        ? `CENTRIFUGE ${criticalMachine.name} REACHED 100% DAMAGE`
+        : "TOO MANY ORE ACTIONS WERE MISSED OR INCORRECT",
+    );
+    drawText(
+      `PROCESSED ${game.levelFour.collected}/${LEVEL_FOUR_TARGET}  ·  ERRORS ${game.levelFour.mistakes + game.levelFour.missed}/${LEVEL_FOUR_MAX_ERRORS}`,
+      640,
+      350,
+      13,
+      "#e6b874",
+      600,
+    );
+  } else {
+    drawStatePanel("EXPEDITION ENDED", "THE CAVERN WILL BE HERE WHEN YOU ARE READY");
+  }
   drawButton({
     id: "game-over-level-select",
     label: "TRY ANOTHER EXPEDITION",
@@ -1168,6 +2015,37 @@ function render() {
       break;
   }
 
+  const depthHud = document.querySelector("#depthHud");
+  const pressureHud = document.querySelector("#pressureHud");
+  const oreHud = document.querySelector("#oreHud");
+  if (depthHud) depthHud.textContent = game.state === GAME_STATES.PLAYING
+    ? String(game.currentLevel).padStart(2, "0")
+    : "—";
+  if (pressureHud) {
+    if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
+      pressureHud.textContent = `${game.levelThree.resinPressure}%`;
+      pressureHud.style.color = game.levelThree.resinPressure >= LEVEL_THREE_DANGER_PRESSURE
+        ? "#ff8669"
+        : "";
+    } else {
+      pressureHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
+        ? "STABLE"
+        : "—";
+      pressureHud.style.color = "";
+    }
+  }
+  if (oreHud) {
+    if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
+      oreHud.textContent = `${game.levelThree.collected}/${LEVEL_THREE_TARGET} · W${game.levelThree.mistakes} M${game.levelThree.missed}`;
+    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
+      oreHud.textContent = `${game.levelFour.collected}/${LEVEL_FOUR_TARGET} · W${game.levelFour.mistakes} M${game.levelFour.missed}`;
+    } else {
+      oreHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
+        ? `${LEVEL_ONE_ORES[Math.min(game.levelOne.oreIndex, LEVEL_ONE_TARGET - 1)].name} · ${game.levelOne.collected}/${LEVEL_ONE_TARGET} · ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES} ERRORS`
+        : "—";
+    }
+  }
+
   updateCanvasCursor();
 }
 
@@ -1176,6 +2054,38 @@ function update(deltaTime) {
   game.stateTime += deltaTime;
   updateDustParticles(deltaTime);
   game.noticeTime = Math.max(0, game.noticeTime - deltaTime);
+  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
+    updateLevelThreeHazards(deltaTime);
+    if (game.state === GAME_STATES.PLAYING) {
+      game.levelThree.oreTimeRemaining -= deltaTime;
+      if (game.levelThree.oreTimeRemaining <= 0) {
+        recordLevelThreeError("missed");
+        if (game.state === GAME_STATES.PLAYING) {
+          advanceLevelThreeOre();
+          game.levelThree.feedbackText = "ORE MISSED · A NEW ORE IS INCOMING";
+          game.levelThree.feedbackTime = 1.4;
+          playUiSound(240);
+        }
+      }
+    }
+  }
+  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
+    updateLevelFour(deltaTime);
+  }
+  if (game.state === GAME_STATES.PLAYING) {
+    game.centrifuge.activationCooldown = Math.max(0, game.centrifuge.activationCooldown - deltaTime);
+    game.centrifuge.feedbackTime = Math.max(0, game.centrifuge.feedbackTime - deltaTime);
+    if (
+      game.centrifuge.feedbackTime === 0
+      && (
+        game.centrifuge.feedbackText.includes("ACTIVATED")
+        || game.centrifuge.feedbackKind
+      )
+    ) {
+      game.centrifuge.feedbackText = "";
+      game.centrifuge.feedbackKind = "";
+    }
+  }
 
   if (game.state === GAME_STATES.INTRO && game.stateTime >= INTRO_DURATION) {
     game.setState(GAME_STATES.PLAYING);
@@ -1254,9 +2164,181 @@ function findButtonAtPointer() {
   return null;
 }
 
+function activateSelectedDrum() {
+  if (game.state !== GAME_STATES.PLAYING) return;
+  if (game.centrifuge.activationCooldown > 0) return;
+  if (game.currentLevel === 4) {
+    const level = game.levelFour;
+    const machineIndex = level.selectedMachine;
+    const machine = level.machines[machineIndex];
+    if (machine.malfunctioning || level.repairMachineIndex === machineIndex) {
+      game.centrifuge.activationCooldown = 0.55;
+      level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
+      level.warningTime = 1.5;
+      playUiSound(240);
+      return;
+    }
+  }
+  if (!game.centrifuge.selectedDrum) {
+    if (game.currentLevel === 3) {
+      game.centrifuge.activationCooldown = 0.55;
+      game.levelThree.feedbackText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
+      game.levelThree.feedbackTime = 1.4;
+      recordLevelThreeError("incorrect");
+      playUiSound(240);
+      return;
+    }
+    if (game.currentLevel === 4) {
+      game.centrifuge.activationCooldown = 0.55;
+      game.levelFour.warningText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
+      game.levelFour.warningTime = 1.5;
+      recordLevelFourError("incorrect");
+      const machine = game.levelFour.machines[game.levelFour.selectedMachine];
+      machine.damage = Math.min(100, machine.damage + LEVEL_FOUR_WRONG_DAMAGE);
+      if (machine.damage >= 100) game.failLevel();
+      playUiSound(220);
+      return;
+    }
+    game.centrifuge.feedbackText = "SELECT A DENSITY DRUM FIRST";
+    game.centrifuge.feedbackKind = "incorrect";
+    game.centrifuge.feedbackTime = 0.75;
+    playUiSound(240);
+    return;
+  }
+
+  game.centrifuge.activationCooldown = 0.85;
+  game.centrifuge.feedbackTime = 0.75;
+
+  if (game.currentLevel === 4) {
+    const level = game.levelFour;
+    const ore = getCurrentLevelFourOre();
+    const machine = level.machines[level.selectedMachine];
+    const correctCombination =
+      game.centrifuge.selectedNode === ore.node
+      && game.centrifuge.selectedDrum === ore.density
+      && level.selectedMachine === ore.machine;
+
+    if (correctCombination) {
+      level.collected += 1;
+      level.oreIndex += 1;
+      level.oreTimeRemaining = LEVEL_FOUR_ORE_TIME_LIMIT;
+      game.centrifuge.feedbackKind = "correct";
+      game.centrifuge.feedbackText = `ORE PROCESSED BY MACHINE ${machine.name}`;
+      level.warningText = "";
+      level.warningTime = 0;
+      playUiSound(760);
+      if (level.collected >= LEVEL_FOUR_TARGET) game.completeLevel();
+      return;
+    }
+
+    level.mistakes += 1;
+    machine.damage = Math.min(100, machine.damage + LEVEL_FOUR_WRONG_DAMAGE);
+    level.warningText = `WRONG COMBINATION · MACHINE ${machine.name} DAMAGED`;
+    level.warningTime = 1.5;
+    game.centrifuge.feedbackKind = "incorrect";
+    game.centrifuge.feedbackText = "WRONG ORE COMBINATION";
+    if (level.mistakes + level.missed >= LEVEL_FOUR_MAX_ERRORS || machine.damage >= 100) {
+      game.failLevel();
+    }
+    playUiSound(220);
+    return;
+  }
+
+  if (game.currentLevel === 3) {
+    const level = game.levelThree;
+    const ore = getCurrentLevelThreeOre();
+    const correctCombination =
+      game.centrifuge.selectedNode === ore.node
+      && game.centrifuge.selectedDrum === ore.density;
+
+    if (correctCombination) {
+      level.collected += 1;
+      level.resinPressure = Math.max(
+        0,
+        level.resinPressure - LEVEL_THREE_SUCCESS_PRESSURE_REDUCTION,
+      );
+      advanceLevelThreeOre();
+      game.centrifuge.feedbackKind = "correct";
+      level.feedbackText = `ORE PROCESSED · PRESSURE −${LEVEL_THREE_SUCCESS_PRESSURE_REDUCTION}%`;
+      level.feedbackTime = 1.3;
+      game.centrifuge.feedbackText = "CORRECT ORE PROCESSED";
+      game.centrifuge.feedbackKind = "correct";
+      playUiSound(760);
+      if (level.collected >= LEVEL_THREE_TARGET) {
+        game.completeLevel();
+      }
+      return;
+    }
+
+    level.feedbackText = `WRONG COMBINATION · ${ore.density.toUpperCase()} / NODE ${["A", "B", "C"][ore.node]}`;
+    level.feedbackTime = 1.4;
+    game.centrifuge.feedbackKind = "incorrect";
+    game.centrifuge.feedbackText = "WRONG ORE COMBINATION";
+    recordLevelThreeError("incorrect");
+    playUiSound(220);
+    return;
+  }
+
+  if (game.currentLevel === 1) {
+    const ore = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+    const correctCombination =
+      game.centrifuge.selectedNode === ore.node
+      && game.centrifuge.selectedDrum === ore.density;
+
+    if (correctCombination) {
+      game.levelOne.collected += 1;
+      game.levelOne.oreIndex += 1;
+      game.centrifuge.feedbackKind = "correct";
+      game.centrifuge.feedbackText = `CORRECT · ${ore.name.toUpperCase()} COLLECTED`;
+      playUiSound(760);
+
+      if (game.levelOne.collected >= LEVEL_ONE_TARGET) {
+        game.completeLevel();
+      } else {
+        const nextOre = LEVEL_ONE_ORES[game.levelOne.oreIndex];
+        game.notice = `NEXT ORE: ${nextOre.name}`;
+        game.noticeTime = 1.5;
+      }
+      return;
+    }
+
+    game.levelOne.mistakes += 1;
+    game.centrifuge.feedbackKind = "incorrect";
+    const requiredNode = ["A", "B", "C"][ore.node];
+    game.centrifuge.feedbackText =
+      `WRONG COMBO · REQUIRED NODE ${requiredNode} / ${ore.density.toUpperCase()}`
+      + ` · MISTAKE ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES}`;
+    playUiSound(220);
+
+    if (game.levelOne.mistakes >= LEVEL_ONE_MAX_MISTAKES) {
+      game.failLevel();
+    }
+    return;
+  }
+
+  const drumLabel = game.centrifuge.selectedDrum.toUpperCase();
+  const nodeLabel = ["A", "B", "C"][game.centrifuge.selectedNode];
+  game.centrifuge.feedbackKind = "";
+  game.centrifuge.feedbackText = `${drumLabel} DRUM ACTIVATED AT NODE ${nodeLabel}`;
+  playUiSound(760);
+}
+
 function updateCanvasCursor() {
   if (!canvas) return;
-  canvas.style.cursor = game.input.mouse.inside && findButtonAtPointer() ? "pointer" : "default";
+  let pointerOverGameplayControl = false;
+  if (game.state === GAME_STATES.PLAYING && game.input.mouse.inside) {
+    pointerOverGameplayControl = game.centrifuge.machineBounds?.some((bounds) =>
+      isPointInside(game.input.mouse, bounds)
+    ) || game.centrifuge.nodeBounds?.some((bounds) =>
+      isPointInside(game.input.mouse, bounds)
+    ) || game.centrifuge.drumBounds?.some((bounds) =>
+      isPointInside(game.input.mouse, bounds)
+    );
+  }
+  canvas.style.cursor = game.input.mouse.inside
+    && (findButtonAtPointer() || pointerOverGameplayControl)
+    ? "pointer"
+    : "default";
 }
 
 function moveButtonFocus(direction) {
@@ -1291,6 +2373,61 @@ function handleKeyDown(event) {
     return;
   }
 
+  if (game.state === GAME_STATES.PLAYING) {
+    if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+      const direction = event.code === "ArrowRight" ? 1 : -1;
+      game.centrifuge.selectedNode = (
+        game.centrifuge.selectedNode + direction + 3
+      ) % 3;
+      game.centrifuge.feedbackText = "";
+      event.preventDefault();
+      return;
+    }
+
+    if (event.code === "Digit1" || event.code === "Digit2" || event.code === "Digit3") {
+      game.centrifuge.selectedNode = Number(event.code.slice(-1)) - 1;
+      game.centrifuge.feedbackText = "";
+      event.preventDefault();
+      return;
+    }
+
+    if (event.code === "Digit7" || event.code === "Digit8" || event.code === "Digit9") {
+      const drumByDigit = {
+        Digit7: "light",
+        Digit8: "medium",
+        Digit9: "heavy",
+      };
+      game.centrifuge.selectedDrum = drumByDigit[event.code];
+      game.centrifuge.feedbackText = `${game.centrifuge.selectedDrum.toUpperCase()} DRUM SELECTED`;
+      game.centrifuge.feedbackKind = "";
+      game.centrifuge.feedbackTime = 0.75;
+      playUiSound(560);
+      event.preventDefault();
+      return;
+    }
+
+    if (
+      game.currentLevel === 4
+      && (event.code === "Digit4" || event.code === "Digit5" || event.code === "Digit6")
+    ) {
+      game.levelFour.selectedMachine = Number(event.code.slice(-1)) - 4;
+      event.preventDefault();
+      return;
+    }
+
+    if (game.currentLevel === 4 && event.code === "KeyR") {
+      beginMachineRepair();
+      event.preventDefault();
+      return;
+    }
+
+    if (event.code === "Space" || event.code === "KeyE") {
+      activateSelectedDrum();
+      event.preventDefault();
+      return;
+    }
+  }
+
   if (event.code === "Tab" || event.code === "ArrowDown" || event.code === "ArrowRight") {
     moveButtonFocus(event.shiftKey && event.code === "Tab" ? -1 : 1);
     event.preventDefault();
@@ -1299,12 +2436,6 @@ function handleKeyDown(event) {
 
   if (event.code === "ArrowUp" || event.code === "ArrowLeft") {
     moveButtonFocus(-1);
-    event.preventDefault();
-    return;
-  }
-
-  if (event.code === "KeyC" && game.state === GAME_STATES.PLAYING) {
-    if (game.completeLevel()) playUiSound(760);
     event.preventDefault();
     return;
   }
@@ -1351,6 +2482,38 @@ function handleMouseUp(event) {
 
 function handleCanvasClick(event) {
   updateMousePosition(event);
+  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
+    const machineBounds = game.centrifuge.machineBounds || [];
+    for (const bounds of machineBounds) {
+      if (isPointInside(game.input.mouse, bounds)) {
+        game.levelFour.selectedMachine = bounds.machineIndex;
+        game.centrifuge.feedbackText = `MACHINE ${game.levelFour.machines[bounds.machineIndex].name} SELECTED`;
+        game.centrifuge.feedbackKind = "";
+        game.centrifuge.feedbackTime = 0.75;
+        playUiSound(520);
+        return;
+      }
+    }
+  }
+  if (game.state === GAME_STATES.PLAYING) {
+    for (let index = 0; index < game.centrifuge.nodeBounds.length; index += 1) {
+      if (isPointInside(game.input.mouse, game.centrifuge.nodeBounds[index])) {
+        game.centrifuge.selectedNode = index;
+        game.centrifuge.feedbackText = "";
+        playUiSound(430 + index * 90);
+        return;
+      }
+    }
+
+    for (const drum of game.centrifuge.drumBounds) {
+      if (isPointInside(game.input.mouse, drum)) {
+        game.centrifuge.selectedDrum = drum.id;
+        game.centrifuge.feedbackText = `${drum.id.toUpperCase()} DRUM SELECTED`;
+        playUiSound(560);
+        return;
+      }
+    }
+  }
   activateButton(findButtonAtPointer());
 }
 
