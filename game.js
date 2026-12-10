@@ -98,6 +98,35 @@ const LEVEL_FOUR_FAULT_DAMAGE = 25;
 const LEVEL_FOUR_FAULT_DAMAGE_RATE = 6;
 const LEVEL_FOUR_WRONG_DAMAGE = 12;
 
+const LEVEL_FIVE_ORES = Object.freeze(Array.from({ length: 30 }, (_, index) => {
+  const source = index % 2 === 0
+    ? LEVEL_FOUR_ORES[index % LEVEL_FOUR_ORES.length]
+    : LEVEL_THREE_ORES[index % LEVEL_THREE_ORES.length];
+  return Object.freeze({
+    name: source.name,
+    density: source.density,
+    node: source.node,
+    machine: index % 3,
+  });
+}));
+
+const LEVEL_FIVE_TARGET = 30;
+const LEVEL_FIVE_STAGE_SIZE = 10;
+const LEVEL_FIVE_ORE_TIME_LIMIT = 18;
+const LEVEL_FIVE_START_PRESSURE = 15;
+const LEVEL_FIVE_RESIN_HIT_PRESSURE = 22;
+const LEVEL_FIVE_RESIN_STABILITY_LOSS = 15;
+const LEVEL_FIVE_WRONG_STABILITY_LOSS = 5;
+const LEVEL_FIVE_MISSED_STABILITY_LOSS = 3;
+const LEVEL_FIVE_DANGER_STABILITY = 40;
+const LEVEL_FIVE_CRITICAL_PRESSURE = 100;
+const LEVEL_FIVE_REPAIR_DURATION = LEVEL_FOUR_REPAIR_DURATION;
+const LEVEL_FIVE_REPAIR_AMOUNT = LEVEL_FOUR_REPAIR_AMOUNT;
+const LEVEL_FIVE_FAULT_DAMAGE = LEVEL_FOUR_FAULT_DAMAGE;
+const LEVEL_FIVE_FAULT_DAMAGE_RATE = LEVEL_FOUR_FAULT_DAMAGE_RATE;
+const FINAL_COMPLETED_STORAGE_KEY = "amberCavern.completed";
+const FINAL_SCORE_STORAGE_KEY = "amberCavern.finalScore";
+
 const COLORS = Object.freeze({
   amber: "#d99742",
   paleAmber: "#e9c184",
@@ -136,6 +165,18 @@ function saveUnlockedLevel() {
     window.localStorage.setItem(PROGRESS_STORAGE_KEY, String(game.unlockedLevel));
   } catch (error) {
     console.error("Unable to save Amber Cavern progress.", error);
+  }
+}
+
+function loadFinalRecord() {
+  try {
+    return {
+      completed: window.localStorage.getItem(FINAL_COMPLETED_STORAGE_KEY) === "true",
+      highScore: Math.max(0, Number(window.localStorage.getItem(FINAL_SCORE_STORAGE_KEY)) || 0),
+    };
+  } catch (error) {
+    console.error("Unable to load Amber Cavern final record.", error);
+    return { completed: false, highScore: 0 };
   }
 }
 
@@ -201,6 +242,33 @@ const game = {
     warningText: "",
     warningTime: 0,
   },
+  levelFive: {
+    oreIndex: 0,
+    collected: 0,
+    mistakes: 0,
+    missed: 0,
+    oreTimeRemaining: LEVEL_FIVE_ORE_TIME_LIMIT,
+    coreStability: 100,
+    resinPressure: LEVEL_FIVE_START_PRESSURE,
+    resinSpawnTimer: 1.8,
+    resinDrops: [],
+    resinParticles: [],
+    hitFlashTime: 0,
+    stageTwoActivations: 0,
+    conveyorDirection: 1,
+    selectedMachine: 0,
+    machines: [],
+    breakdownTimer: 8,
+    repairMachineIndex: null,
+    repairProgress: 0,
+    sparks: [],
+    coreParticles: [],
+    extractionTime: 0,
+    finalScore: 0,
+    warningText: "",
+    warningTime: 0,
+  },
+  finalRecord: loadFinalRecord(),
   input: {
     keys: new Set(),
     mouse: {
@@ -445,6 +513,339 @@ function updateLevelFour(deltaTime) {
   }
 }
 
+function resetLevelFive() {
+  const level = game.levelFive;
+  level.oreIndex = 0;
+  level.collected = 0;
+  level.mistakes = 0;
+  level.missed = 0;
+  level.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
+  level.coreStability = 100;
+  level.resinPressure = LEVEL_FIVE_START_PRESSURE;
+  level.resinSpawnTimer = 1.8;
+  level.resinDrops = [];
+  level.resinParticles = [];
+  level.hitFlashTime = 0;
+  level.stageTwoActivations = 0;
+  level.conveyorDirection = 1;
+  level.selectedMachine = 0;
+  level.machines = ["A", "B", "C"].map((name) => ({
+    name,
+    damage: 0,
+    malfunctioning: false,
+  }));
+  level.breakdownTimer = 7 + Math.random() * 4;
+  level.repairMachineIndex = null;
+  level.repairProgress = 0;
+  level.sparks = [];
+  level.coreParticles = Array.from({ length: 44 }, () => ({
+    angle: Math.random() * Math.PI * 2,
+    radius: 56 + Math.random() * 72,
+    speed: 0.15 + Math.random() * 0.5,
+    size: 1 + Math.random() * 3,
+    alpha: 0.25 + Math.random() * 0.65,
+  }));
+  level.extractionTime = 0;
+  level.finalScore = 0;
+  level.warningText = "";
+  level.warningTime = 0;
+  game.centrifuge.selectedNode = 0;
+  game.centrifuge.selectedDrum = null;
+  game.centrifuge.activationCooldown = 0;
+  game.centrifuge.feedbackTime = 0;
+  game.centrifuge.feedbackText = "";
+  game.centrifuge.feedbackKind = "";
+}
+
+function getLevelFiveStage() {
+  return Math.min(3, Math.floor(game.levelFive.collected / LEVEL_FIVE_STAGE_SIZE) + 1);
+}
+
+function getCurrentLevelFiveOre() {
+  return LEVEL_FIVE_ORES[game.levelFive.oreIndex % LEVEL_FIVE_ORES.length];
+}
+
+function getLevelFiveRequiredNode(ore, stage = getLevelFiveStage()) {
+  if (stage === 2 && game.levelFive.conveyorDirection < 0) {
+    return 2 - ore.node;
+  }
+  return ore.node;
+}
+
+function startLevelFiveStageThree() {
+  const level = game.levelFive;
+  level.resinSpawnTimer = 1.2;
+  level.breakdownTimer = 5 + Math.random() * 3;
+  level.warningText = "STAGE 3 · RESIN HAZARDS AND MACHINE FAULTS ACTIVE";
+  level.warningTime = 2.5;
+}
+
+function advanceLevelFiveConveyor(stage) {
+  if (stage !== 2) return;
+  const level = game.levelFive;
+  level.stageTwoActivations += 1;
+  if (level.stageTwoActivations % 3 === 0) {
+    level.conveyorDirection *= -1;
+    level.warningText = `CONVEYOR REVERSED · ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"}`;
+    level.warningTime = 1.5;
+  }
+}
+
+function saveFinalCompletion(score) {
+  const highScore = Math.max(game.finalRecord.highScore, score);
+  game.finalRecord = {
+    completed: true,
+    highScore,
+  };
+  try {
+    window.localStorage.setItem(FINAL_COMPLETED_STORAGE_KEY, "true");
+    window.localStorage.setItem(FINAL_SCORE_STORAGE_KEY, String(highScore));
+  } catch (error) {
+    console.error("Unable to save Amber Cavern final completion.", error);
+  }
+}
+
+function completeLevelFive() {
+  const level = game.levelFive;
+  level.finalScore = Math.max(
+    0,
+    level.collected * 100
+      + Math.round(level.coreStability * 8)
+      - level.mistakes * 40
+      - level.missed * 30,
+  );
+  level.extractionTime = 0;
+  level.sparks = [];
+  level.sparks.push(...Array.from({ length: 72 }, () => ({
+    x: 640 + (Math.random() - 0.5) * 20,
+    y: 355 + (Math.random() - 0.5) * 20,
+    vx: (Math.random() - 0.5) * 360,
+    vy: (Math.random() - 0.5) * 360,
+    life: 1.4 + Math.random() * 2,
+  })));
+  if (game.completeLevel()) saveFinalCompletion(level.finalScore);
+}
+
+function advanceLevelFiveOre() {
+  game.levelFive.oreIndex += 1;
+  game.levelFive.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
+}
+
+function recordLevelFiveMistake(kind) {
+  const level = game.levelFive;
+  if (kind === "missed") {
+    level.missed += 1;
+    level.coreStability = Math.max(0, level.coreStability - LEVEL_FIVE_MISSED_STABILITY_LOSS);
+  } else {
+    level.mistakes += 1;
+    level.coreStability = Math.max(0, level.coreStability - LEVEL_FIVE_WRONG_STABILITY_LOSS);
+  }
+  if (level.coreStability <= 0) {
+    level.warningText = "AMBER CORE STABILITY CRITICAL";
+    game.failLevel();
+  }
+}
+
+function addLevelFiveSparks(machineIndex, count = 14) {
+  const centerX = [425, 640, 855][machineIndex];
+  const level = game.levelFive;
+  for (let index = 0; index < count; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 25 + Math.random() * 100;
+    level.sparks.push({
+      x: centerX + (Math.random() - 0.5) * 65,
+      y: 246 + (Math.random() - 0.5) * 10,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 20,
+      life: 0.35 + Math.random() * 0.55,
+    });
+  }
+}
+
+function startLevelFiveBreakdown() {
+  const level = game.levelFive;
+  const candidates = level.machines
+    .map((machine, index) => ({ machine, index }))
+    .filter(({ machine, index }) =>
+      !machine.malfunctioning && level.repairMachineIndex !== index
+    );
+  if (candidates.length === 0) return false;
+
+  const { machine, index } = candidates[Math.floor(Math.random() * candidates.length)];
+  machine.malfunctioning = true;
+  machine.damage = Math.min(100, machine.damage + LEVEL_FIVE_FAULT_DAMAGE);
+  level.warningText = `MACHINE ${machine.name} MALFUNCTION · SELECT IT AND PRESS R`;
+  level.warningTime = 3;
+  addLevelFiveSparks(index, 20);
+  playUiSound(190);
+  if (machine.damage >= 100) game.failLevel();
+  return true;
+}
+
+function beginLevelFiveRepair() {
+  const level = game.levelFive;
+  const machineIndex = level.selectedMachine;
+  const machine = level.machines[machineIndex];
+  if (level.repairMachineIndex !== null) {
+    level.warningText = "REPAIR ALREADY IN PROGRESS";
+    level.warningTime = 1.5;
+    return;
+  }
+  if (!machine.malfunctioning && machine.damage === 0) {
+    level.warningText = `MACHINE ${machine.name} IS OPERATIONAL`;
+    level.warningTime = 1.5;
+    return;
+  }
+  level.repairMachineIndex = machineIndex;
+  level.repairProgress = 0;
+  level.warningText = `REPAIRING MACHINE ${machine.name}`;
+  level.warningTime = 1.5;
+  addLevelFiveSparks(machineIndex, 8);
+}
+
+function impactLevelFiveResin(x, y) {
+  const level = game.levelFive;
+  level.resinPressure = Math.min(
+    LEVEL_FIVE_CRITICAL_PRESSURE,
+    level.resinPressure + LEVEL_FIVE_RESIN_HIT_PRESSURE,
+  );
+  level.coreStability = Math.max(
+    0,
+    level.coreStability - LEVEL_FIVE_RESIN_STABILITY_LOSS,
+  );
+  level.hitFlashTime = 0.45;
+  level.warningText = `RESIN IMPACT · CORE ${level.coreStability}% · PRESSURE ${level.resinPressure}%`;
+  level.warningTime = 2;
+  level.resinParticles.push(...Array.from({ length: 16 }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 35 + Math.random() * 125;
+    return {
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      life: 0.7 + Math.random() * 0.45,
+      size: 2 + Math.random() * 4,
+    };
+  }));
+  playUiSound(170);
+  if (level.coreStability <= 0 || level.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE) {
+    level.warningText = level.coreStability <= 0
+      ? "AMBER CORE STABILITY LOST"
+      : "RESIN PRESSURE CRITICAL";
+    game.failLevel();
+  } else if (level.coreStability <= LEVEL_FIVE_DANGER_STABILITY) {
+    level.warningText = `CORE UNSTABLE · ${level.coreStability}% STABILITY`;
+  }
+}
+
+function updateLevelFive(deltaTime) {
+  const level = game.levelFive;
+  const stage = getLevelFiveStage();
+  level.oreTimeRemaining -= deltaTime;
+  level.warningTime = Math.max(0, level.warningTime - deltaTime);
+  if (level.warningTime === 0) level.warningText = "";
+  level.hitFlashTime = Math.max(0, level.hitFlashTime - deltaTime);
+
+  if (stage === 3) {
+    level.resinSpawnTimer -= deltaTime;
+    if (level.resinSpawnTimer <= 0) {
+      level.resinDrops.push({
+        x: 340 + Math.random() * 600,
+        y: 255,
+        radius: 9 + Math.random() * 5,
+        speed: 105 + Math.random() * 55,
+        sway: Math.random() * Math.PI * 2,
+        swaySpeed: 1.2 + Math.random() * 1.4,
+      });
+      level.resinSpawnTimer = 1.5 + Math.random() * 1.5;
+    }
+
+    level.resinDrops = level.resinDrops.filter((drop) => {
+      if (game.state !== GAME_STATES.PLAYING) return false;
+      drop.y += drop.speed * deltaTime;
+      drop.sway += drop.swaySpeed * deltaTime;
+      drop.x += Math.sin(drop.sway) * 22 * deltaTime;
+      const nodeX = [400, 880, 640][game.centrifuge.selectedNode];
+      const nodeY = [350, 350, 440][game.centrifuge.selectedNode];
+      const dx = drop.x - nodeX;
+      const dy = drop.y - nodeY;
+      const radius = 48 + drop.radius;
+      if (dx * dx + dy * dy <= radius * radius) {
+        impactLevelFiveResin(drop.x, drop.y);
+        return false;
+      }
+      return drop.y < LOGICAL_HEIGHT + drop.radius;
+    });
+    if (game.state !== GAME_STATES.PLAYING) return;
+
+    level.resinParticles = level.resinParticles.filter((particle) => {
+      particle.x += particle.vx * deltaTime;
+      particle.y += particle.vy * deltaTime;
+      particle.vy += 180 * deltaTime;
+      particle.life -= deltaTime;
+      return particle.life > 0;
+    });
+
+    level.breakdownTimer -= deltaTime;
+    if (level.breakdownTimer <= 0) {
+      startLevelFiveBreakdown();
+      level.breakdownTimer = 7 + Math.random() * 5;
+    }
+    if (game.state !== GAME_STATES.PLAYING) return;
+
+    level.machines.forEach((machine, index) => {
+      if (machine.malfunctioning && level.repairMachineIndex !== index) {
+        machine.damage = Math.min(
+          100,
+          machine.damage + LEVEL_FIVE_FAULT_DAMAGE_RATE * deltaTime,
+        );
+        if (machine.damage >= 100) {
+          level.warningText = `MACHINE ${machine.name} DESTROYED`;
+          game.failLevel();
+        }
+      }
+    });
+    if (game.state !== GAME_STATES.PLAYING) return;
+
+    if (level.repairMachineIndex !== null) {
+      level.repairProgress = Math.min(
+        LEVEL_FIVE_REPAIR_DURATION,
+        level.repairProgress + deltaTime,
+      );
+      if (level.repairProgress >= LEVEL_FIVE_REPAIR_DURATION) {
+        const machineIndex = level.repairMachineIndex;
+        const machine = level.machines[machineIndex];
+        machine.damage = Math.max(0, machine.damage - LEVEL_FIVE_REPAIR_AMOUNT);
+        machine.malfunctioning = false;
+        addLevelFiveSparks(machineIndex, 16);
+        level.warningText = `MACHINE ${machine.name} REPAIRED`;
+        level.warningTime = 2;
+        level.repairMachineIndex = null;
+        level.repairProgress = 0;
+        playUiSound(760);
+      }
+    }
+  }
+
+  level.sparks = level.sparks.filter((spark) => {
+    spark.x += spark.vx * deltaTime;
+    spark.y += spark.vy * deltaTime;
+    spark.vy += 150 * deltaTime;
+    spark.life -= deltaTime;
+    return spark.life > 0;
+  });
+
+  if (level.oreTimeRemaining <= 0) {
+    recordLevelFiveMistake("missed");
+    if (game.state === GAME_STATES.PLAYING) {
+      advanceLevelFiveOre();
+      level.warningText = "ORE MISSED · CORE STABILITY REDUCED";
+      level.warningTime = 1.5;
+    }
+  }
+}
+
 function advanceLevelThreeOre() {
   game.levelThree.oreIndex += 1;
   game.levelThree.oreTimeRemaining = LEVEL_THREE_ORE_TIME_LIMIT;
@@ -543,7 +944,10 @@ function updateLevelThreeHazards(deltaTime) {
 }
 
 function drawLevelThreeHazards() {
-  const level = game.levelThree;
+  drawResinEffects(game.levelThree);
+}
+
+function drawResinEffects(level) {
   level.resinDrops.forEach((drop) => {
     context.save();
     const glow = context.createRadialGradient(
@@ -676,6 +1080,182 @@ function drawLevelFourMachines() {
     context.moveTo(spark.x - 3, spark.y + 3);
     context.lineTo(spark.x + 3, spark.y - 3);
     context.stroke();
+    context.restore();
+  });
+}
+
+function drawLevelFiveMachines() {
+  const level = game.levelFive;
+  const cards = [
+    { x: 335, machineIndex: 0 },
+    { x: 550, machineIndex: 1 },
+    { x: 765, machineIndex: 2 },
+  ];
+  game.centrifuge.machineBounds = cards.map(({ x, machineIndex }) => ({
+    x,
+    y: 214,
+    width: 180,
+    height: 48,
+    machineIndex,
+  }));
+
+  cards.forEach(({ x, machineIndex }) => {
+    const machine = level.machines[machineIndex];
+    const selected = level.selectedMachine === machineIndex;
+    const repairing = level.repairMachineIndex === machineIndex;
+    const status = repairing
+      ? "REPAIRING"
+      : machine.malfunctioning
+        ? "MALFUNCTION"
+        : machine.damage >= 70
+          ? "STRESSED"
+          : "ONLINE";
+    const statusColor = machine.malfunctioning
+      ? "#ff795e"
+      : repairing
+        ? "#f5c66f"
+        : machine.damage >= 70
+          ? "#e5a84e"
+          : "#a8bd79";
+
+    context.save();
+    roundRectPath(x, 214, 180, 48, 7);
+    context.fillStyle = selected ? "rgba(91, 61, 31, 0.96)" : "rgba(31, 25, 19, 0.94)";
+    context.fill();
+    context.strokeStyle = machine.malfunctioning
+      ? "#f0785d"
+      : selected
+        ? "#f3bd68"
+        : "rgba(209, 157, 85, 0.42)";
+    context.lineWidth = selected || machine.malfunctioning ? 2 : 1;
+    context.stroke();
+    drawText(`MACHINE ${machine.name} · ${status}`, x + 90, 225, 9, statusColor, 700);
+    drawText(`${Math.round(machine.damage)}% DAMAGE`, x + 90, 238, 8, "#cbb08b", 500);
+    roundRectPath(x + 22, 246, 136, 7, 3);
+    context.fillStyle = "rgba(9, 8, 7, 0.9)";
+    context.fill();
+    roundRectPath(x + 23, 247, 134 * machine.damage / 100, 5, 2);
+    context.fillStyle = machine.damage >= 70 ? "#d95d49" : "#c58a42";
+    context.fill();
+    if (repairing) {
+      roundRectPath(
+        x + 23,
+        255,
+        134 * level.repairProgress / LEVEL_FIVE_REPAIR_DURATION,
+        3,
+        1,
+      );
+      context.fillStyle = "#f5c66f";
+      context.fill();
+    }
+    context.restore();
+  });
+
+  level.sparks.forEach((spark) => {
+    context.save();
+    context.globalAlpha = Math.min(1, spark.life * 2);
+    context.strokeStyle = "#ffc56b";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(spark.x - 3, spark.y + 3);
+    context.lineTo(spark.x + 3, spark.y - 3);
+    context.stroke();
+    context.restore();
+  });
+}
+
+function drawAmberCore(extractionProgress = 0) {
+  const level = game.levelFive;
+  const time = game.elapsedTime;
+  const stability = level.coreStability;
+  const danger = stability <= LEVEL_FIVE_DANGER_STABILITY;
+  const pulse = game.reducedMotion ? 0 : Math.sin(time * 2.4) * 4;
+  const coreRadius = Math.max(0, 57 + pulse - extractionProgress * 45);
+  const haloRadius = Math.max(8, 145 + pulse * 2 + extractionProgress * 100);
+  const centerX = 640;
+  const centerY = 350;
+
+  context.save();
+  context.globalAlpha = Math.max(0.1, 1 - extractionProgress * 0.35);
+  const halo = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, haloRadius);
+  halo.addColorStop(0, danger ? "rgba(255, 91, 48, 0.42)" : "rgba(255, 190, 75, 0.48)");
+  halo.addColorStop(0.42, "rgba(210, 117, 34, 0.2)");
+  halo.addColorStop(1, "rgba(166, 81, 26, 0)");
+  context.fillStyle = halo;
+  context.beginPath();
+  context.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
+  context.fill();
+
+  context.translate(centerX, centerY);
+  context.rotate(time * 0.12);
+  context.strokeStyle = danger ? "rgba(255, 116, 72, 0.62)" : "rgba(243, 181, 84, 0.62)";
+  context.lineWidth = 2;
+  [coreRadius + 24, coreRadius + 43].forEach((radius, index) => {
+    context.beginPath();
+    context.ellipse(0, 0, radius * 1.55, radius * (index ? 0.62 : 0.78), index * 0.26, 0, Math.PI * 2);
+    context.stroke();
+  });
+
+  const crystalGlow = context.createRadialGradient(-12, -16, 2, 0, 0, coreRadius);
+  crystalGlow.addColorStop(0, "#fff4ba");
+  crystalGlow.addColorStop(0.36, danger ? "#ff9a4f" : "#f7c75d");
+  crystalGlow.addColorStop(1, danger ? "#a83b25" : "#a94e22");
+  context.fillStyle = crystalGlow;
+  context.shadowColor = danger ? "rgba(255, 83, 49, 0.88)" : "rgba(255, 183, 62, 0.88)";
+  context.shadowBlur = 34 + pulse;
+  context.beginPath();
+  for (let index = 0; index < 8; index += 1) {
+    const angle = -Math.PI / 2 + index * Math.PI / 4;
+    const radius = index % 2 === 0 ? coreRadius : coreRadius * 0.72;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fill();
+  context.shadowBlur = 0;
+  context.globalAlpha *= 0.55;
+  context.fillStyle = "#fff0ad";
+  context.beginPath();
+  context.moveTo(-coreRadius * 0.72, 0);
+  context.lineTo(0, -coreRadius);
+  context.lineTo(0, coreRadius * 0.15);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#ffdd82";
+  context.beginPath();
+  context.moveTo(0, -coreRadius);
+  context.lineTo(coreRadius * 0.72, 0);
+  context.lineTo(0, coreRadius * 0.15);
+  context.closePath();
+  context.fill();
+  context.restore();
+
+  level.coreParticles.forEach((particle) => {
+    const angle = particle.angle + time * particle.speed;
+    const x = centerX + Math.cos(angle) * particle.radius;
+    const y = centerY + Math.sin(angle) * particle.radius * 0.72;
+    context.save();
+    context.globalAlpha = particle.alpha * Math.max(0.15, 1 - extractionProgress * 0.4);
+    context.fillStyle = danger ? "#ff8b57" : "#ffe5a0";
+    context.beginPath();
+    context.arc(x, y, particle.size, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
+function drawFinalExtractionParticles() {
+  game.levelFive.sparks.forEach((spark) => {
+    context.save();
+    context.globalAlpha = Math.min(1, spark.life / 1.2);
+    context.fillStyle = "#ffd77a";
+    context.shadowColor = "#ffae3d";
+    context.shadowBlur = 12;
+    context.beginPath();
+    context.arc(spark.x, spark.y, 2.2, 0, Math.PI * 2);
+    context.fill();
     context.restore();
   });
 }
@@ -1427,7 +2007,16 @@ function drawMenuScreen() {
     variant: "secondary",
     onClick: toggleSound,
   });
-  drawText(`EXPEDITION RECORD  ${game.unlockedLevel} / ${LEVELS.length}`, 640, 550, 11, "#a58b68", 500);
+  drawText(
+    game.finalRecord.completed
+      ? `CAMPAIGN COMPLETE  ·  BEST FINAL SCORE ${game.finalRecord.highScore}`
+      : `EXPEDITION RECORD  ${game.unlockedLevel} / ${LEVELS.length}`,
+    640,
+    550,
+    11,
+    game.finalRecord.completed ? "#e5bd72" : "#a58b68",
+    500,
+  );
   drawText("PRESS ENTER TO BEGIN", 640, 588, 10, "#786852", 400);
 }
 
@@ -1451,8 +2040,8 @@ function drawHelpDialog() {
   drawText("Choose any unlocked expedition to enter the cavern.", 640, 310, 15, "#e1c49a");
   drawText("In Level 1, match each ore to its required node and density.", 640, 350, 15, "#e1c49a");
   drawText("Press 1-3 for nodes. Press 7-9 for Light, Medium or Heavy drums.", 640, 390, 15, "#e1c49a");
-  drawText("Level 3: switch nodes to dodge resin. Level 4: 4-6 select machines; R repairs.", 640, 430, 14, "#e1c49a");
-  drawText("Press SPACE or E to activate; use ESC to pause.", 640, 460, 15, "#e1c49a");
+  drawText("Level 3: dodge resin. Level 4/5 Stage 3: 4-6 select machines; R repairs.", 640, 430, 14, "#e1c49a");
+  drawText("Level 5 reverses each third Stage 2 activation; SPACE/E activate, ESC pauses.", 640, 460, 13, "#e1c49a");
   drawButton({
     id: "close-help",
     label: "BACK TO MENU",
@@ -1526,6 +2115,7 @@ function drawLevelCard(level, x, y, width, height) {
       if (level.number === 1) resetLevelOne();
       if (level.number === 3) resetLevelThree();
       if (level.number === 4) resetLevelFour();
+      if (level.number === 5) resetLevelFive();
       game.setState(GAME_STATES.INTRO);
     },
   }) - 1;
@@ -1607,6 +2197,10 @@ function drawPlayingScreen() {
   drawText(`EXPEDITION ${String(game.currentLevel).padStart(2, "0")}`, 640, 86, 13, "#e4b45f", 600);
   drawText(LEVELS[game.currentLevel - 1].title, 640, 117, 24, "#f0d39d", 600);
   if (game.currentLevel === 3) drawLevelThreeHazards();
+  if (game.currentLevel === 5) {
+    drawAmberCore();
+    if (getLevelFiveStage() === 3) drawResinEffects(game.levelFive);
+  }
 
   if (game.currentLevel === 1) {
     const ore = LEVEL_ONE_ORES[game.levelOne.oreIndex];
@@ -1681,19 +2275,65 @@ function drawPlayingScreen() {
       "#c9ab7f",
       600,
     );
+  } else if (game.currentLevel === 5) {
+    const level = game.levelFive;
+    const stage = getLevelFiveStage();
+    const ore = getCurrentLevelFiveOre();
+    const requiredNode = getLevelFiveRequiredNode(ore, stage);
+    const stageProgress = level.collected % LEVEL_FIVE_STAGE_SIZE;
+    const objective = stage === 1
+      ? "STAGE 1 · SEPARATE 10 ORES"
+      : stage === 2
+        ? "STAGE 2 · CONVEYOR REVERSES EVERY THIRD ACTIVATION"
+        : "STAGE 3 · DODGE RESIN AND REPAIR MALFUNCTIONING MACHINES";
+    drawText(objective, 640, 145, 10, "#c0a37b", 600);
+    drawText(
+      `CURRENT ORE: ${ore.name}  ·  DENSITY: ${ore.density.toUpperCase()}  ·  NODE ${["A", "B", "C"][requiredNode]}`
+      + (stage === 3 ? `  ·  MACHINE ${["A", "B", "C"][ore.machine]}` : ""),
+      640,
+      166,
+      11,
+      "#f1d59f",
+      600,
+    );
+    drawText(
+      `STAGE ${stage}/3  ·  STAGE PROGRESS ${stageProgress}/${LEVEL_FIVE_STAGE_SIZE}  ·  TOTAL ${level.collected}/${LEVEL_FIVE_TARGET}  ·  WRONG ${level.mistakes} / MISSED ${level.missed}`,
+      640,
+      187,
+      10,
+      "#c9ab7f",
+      600,
+    );
+    if (level.coreStability <= LEVEL_FIVE_DANGER_STABILITY) {
+      drawText("WARNING · AMBER CORE STABILITY DANGEROUS", 640, 203, 10, "#ff795e", 700);
+    }
   } else {
     drawText("Select a centrifuge node and density drum.", 640, 151, 12, "#c0a37b");
   }
 
   const nodes = [
-    { x: 410, y: game.currentLevel === 4 ? 330 : 300, label: "NODE A" },
-    { x: 640, y: game.currentLevel === 4 ? 330 : 300, label: "NODE B" },
-    { x: 870, y: game.currentLevel === 4 ? 330 : 300, label: "NODE C" },
+    {
+      x: game.currentLevel === 5 ? 400 : 410,
+      y: game.currentLevel === 5 ? 350 : game.currentLevel === 4 ? 330 : 300,
+      label: "NODE A",
+    },
+    {
+      x: game.currentLevel === 5 ? 880 : 640,
+      y: game.currentLevel === 5 ? 350 : game.currentLevel === 4 ? 330 : 300,
+      label: "NODE B",
+    },
+    {
+      x: 640,
+      y: game.currentLevel === 5 ? 440 : game.currentLevel === 4 ? 330 : 300,
+      label: "NODE C",
+    },
   ];
+  const drumY = game.currentLevel === 5 ? 530 : 448;
+  const drumHeight = game.currentLevel === 5 ? 64 : 76;
   const drums = [
-    { id: "light", label: "LIGHT", x: 400, y: 448, width: 170, height: 76, density: "LOW" },
-    { id: "medium", label: "MEDIUM", x: 555, y: 448, width: 170, height: 76, density: "MID" },
-    { id: "heavy", label: "HEAVY", x: 710, y: 448, width: 170, height: 76, density: "HIGH" },
+    { id: "light", label: "LIGHT", x: 400, y: drumY, width: 170, height: drumHeight, density: "LOW" },
+    { id: "medium", label: "MEDIUM", x: 555, y: drumY, width: 170, height: drumHeight, density: "MID" },
+    { id: "heavy", label: "HEAVY", x: 710, y: drumY, width: 170, height: drumHeight, density: "HIGH" },
   ];
 
   game.centrifuge.nodeBounds = nodes.map((node) => ({
@@ -1710,6 +2350,7 @@ function drawPlayingScreen() {
     height: drum.height,
   }));
   if (game.currentLevel === 4) drawLevelFourMachines();
+  if (game.currentLevel === 5 && getLevelFiveStage() === 3) drawLevelFiveMachines();
 
   context.save();
   context.strokeStyle = "rgba(217, 151, 66, 0.34)";
@@ -1789,11 +2430,13 @@ function drawPlayingScreen() {
   const drumLabel = game.centrifuge.selectedDrum
     ? drums.find((drum) => drum.id === game.centrifuge.selectedDrum).label
     : "NONE";
-  drawText(`${nodeLabel}  /  DRUM  ${drumLabel}`, 640, 538, 11, "#d4b483", 600);
-  if (game.centrifuge.feedbackText) {
-    drawText(game.centrifuge.feedbackText, 640, 558, 11, "#f4c76f", 600);
-  } else {
-    drawText("ARROWS / 1-3: NODE    7-9: DRUM    CLICK DRUM: SELECT    SPACE / E: ACTIVATE", 640, 558, 9, "#8f7a60", 500);
+  if (game.currentLevel !== 5) {
+    drawText(`${nodeLabel}  /  DRUM  ${drumLabel}`, 640, 538, 11, "#d4b483", 600);
+    if (game.centrifuge.feedbackText) {
+      drawText(game.centrifuge.feedbackText, 640, 558, 11, "#f4c76f", 600);
+    } else {
+      drawText("ARROWS / 1-3: NODE    7-9: DRUM    CLICK DRUM: SELECT    SPACE / E: ACTIVATE", 640, 558, 9, "#8f7a60", 500);
+    }
   }
   if (game.currentLevel === 1) {
     drawText(
@@ -1840,13 +2483,50 @@ function drawPlayingScreen() {
       level.warningTime > 0 ? "#ff8669" : "#9d8567",
       level.warningTime > 0 ? 700 : 500,
     );
+  } else if (game.currentLevel === 5) {
+    const level = game.levelFive;
+    const stage = getLevelFiveStage();
+    const stabilityColor = level.coreStability <= LEVEL_FIVE_DANGER_STABILITY
+      ? "#e45e49"
+      : "#d99742";
+    drawText(
+      `STAGE ${stage}/3 · ${level.collected % LEVEL_FIVE_STAGE_SIZE}/${LEVEL_FIVE_STAGE_SIZE} STAGE ORES · ${level.collected}/${LEVEL_FIVE_TARGET} TOTAL`,
+      640,
+      610,
+      11,
+      "#e4c487",
+      600,
+    );
+    drawText(`CORE STABILITY ${level.coreStability}%`, 405, 632, 10, level.coreStability <= LEVEL_FIVE_DANGER_STABILITY ? "#ff795e" : "#c9ab7f", 700, "left");
+    roundRectPath(565, 626, 310, 12, 6);
+    context.fillStyle = "rgba(12, 9, 7, 0.9)";
+    context.fill();
+    roundRectPath(567, 628, 306 * level.coreStability / 100, 8, 4);
+    context.fillStyle = stabilityColor;
+    context.fill();
+    drawText(
+      level.warningTime > 0
+        ? level.warningText
+        : `CONVEYOR ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"} · RESIN ${level.resinPressure}% · NODE 1-3 / ARROWS / CLICK · DRUM 7-9 / CLICK · MACHINE 4-6 / CLICK · R REPAIR · SPACE / E`,
+      640,
+      655,
+      9,
+      level.warningTime > 0 ? "#ff795e" : "#9d8567",
+      level.warningTime > 0 ? 700 : 500,
+    );
   } else {
     drawText("PROTOTYPE EXPEDITION", 640, 598, 10, "#9d8567", 600);
   }
-  drawText("ESC  ·  PAUSE", 640, 650, 10, "#9d8567");
+  drawText("ESC  ·  PAUSE", 640, game.currentLevel === 5 ? 690 : 650, 10, "#9d8567");
   if (game.currentLevel === 3 && game.levelThree.hitFlashTime > 0) {
     context.save();
     context.fillStyle = `rgba(236, 104, 55, ${game.levelThree.hitFlashTime * 0.18})`;
+    context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    context.restore();
+  }
+  if (game.currentLevel === 5 && game.levelFive.hitFlashTime > 0) {
+    context.save();
+    context.fillStyle = `rgba(236, 104, 55, ${game.levelFive.hitFlashTime * 0.18})`;
     context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     context.restore();
   }
@@ -1875,7 +2555,60 @@ function drawPausedScreen() {
   });
 }
 
+function drawFinalVictoryScreen() {
+  const level = game.levelFive;
+  const extractionProgress = Math.min(1, level.extractionTime / 3);
+  drawAmberCore(extractionProgress);
+  drawFinalExtractionParticles();
+  context.fillStyle = "rgba(10, 8, 6, 0.3)";
+  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  drawText("AMBER CORE STABILIZED", 640, 92, 30, "#ffe1a0", 700);
+  drawText("FINAL EXTRACTION COMPLETE", 640, 132, 13, "#dfb769", 600);
+  drawText(
+    `CORE STABILITY ${level.coreStability}%  ·  PROCESSED ${level.collected}/${LEVEL_FIVE_TARGET}`,
+    640,
+    498,
+    14,
+    "#f1d59f",
+    600,
+  );
+  drawText(
+    `FINAL SCORE ${level.finalScore}  ·  BEST SCORE ${game.finalRecord.highScore}`,
+    640,
+    528,
+    13,
+    "#e7c37d",
+    600,
+  );
+  drawText("YOU HAVE COMPLETED AMBER CAVERN CENTRIFUGE", 640, 558, 15, "#fff0c8", 700);
+  drawButton({
+    id: "final-level-select",
+    label: "LEVEL SELECT",
+    x: 490,
+    y: 596,
+    width: 300,
+    height: 44,
+    variant: "secondary",
+    onClick: () => game.setState(GAME_STATES.LEVEL_SELECT),
+  });
+  drawButton({
+    id: "final-main-menu",
+    label: "MAIN MENU",
+    x: 490,
+    y: 648,
+    width: 300,
+    height: 42,
+    variant: "secondary",
+    onClick: () => game.setState(GAME_STATES.MENU),
+  });
+}
+
 function drawLevelCompleteScreen() {
+  if (game.currentLevel === 5) {
+    drawFinalVictoryScreen();
+    return;
+  }
+
   const hasNextLevel = game.currentLevel < LEVELS.length;
   drawStatePanel(
     "LEVEL COMPLETE",
@@ -1897,6 +2630,7 @@ function drawLevelCompleteScreen() {
         game.currentLevel += 1;
         if (game.currentLevel === 3) resetLevelThree();
         if (game.currentLevel === 4) resetLevelFour();
+        if (game.currentLevel === 5) resetLevelFive();
         game.setState(GAME_STATES.INTRO);
       },
     });
@@ -1956,6 +2690,24 @@ function drawGameOverScreen() {
       "#e6b874",
       600,
     );
+  } else if (game.currentLevel === 5) {
+    const destroyedMachine = game.levelFive.machines.find((machine) => machine.damage >= 100);
+    const failureText = game.levelFive.coreStability <= 0
+      ? "THE AMBER CORE LOST ALL STABILITY"
+      : game.levelFive.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE
+        ? "RESIN PRESSURE SEALED THE FINAL CHAMBER"
+        : destroyedMachine
+          ? `CENTRIFUGE ${destroyedMachine.name} REACHED 100% DAMAGE`
+          : "THE FINAL EXTRACTION COULD NOT BE COMPLETED";
+    drawStatePanel("AMBER CORE COLLAPSE", failureText);
+    drawText(
+      `STAGE ${getLevelFiveStage()}  ·  PROCESSED ${game.levelFive.collected}/${LEVEL_FIVE_TARGET}  ·  STABILITY ${game.levelFive.coreStability}%`,
+      640,
+      350,
+      13,
+      "#e6b874",
+      600,
+    );
   } else {
     drawStatePanel("EXPEDITION ENDED", "THE CAVERN WILL BE HERE WHEN YOU ARE READY");
   }
@@ -1988,6 +2740,7 @@ function render() {
   drawDustParticles();
   drawCentrifugeEmblem();
   uiButtons = [];
+  game.centrifuge.machineBounds = [];
 
   switch (game.state) {
     case GAME_STATES.MENU:
@@ -2027,6 +2780,11 @@ function render() {
       pressureHud.style.color = game.levelThree.resinPressure >= LEVEL_THREE_DANGER_PRESSURE
         ? "#ff8669"
         : "";
+    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 5) {
+      pressureHud.textContent = `${game.levelFive.resinPressure}%`;
+      pressureHud.style.color = game.levelFive.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE * 0.7
+        ? "#ff8669"
+        : "";
     } else {
       pressureHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
         ? "STABLE"
@@ -2039,6 +2797,8 @@ function render() {
       oreHud.textContent = `${game.levelThree.collected}/${LEVEL_THREE_TARGET} · W${game.levelThree.mistakes} M${game.levelThree.missed}`;
     } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
       oreHud.textContent = `${game.levelFour.collected}/${LEVEL_FOUR_TARGET} · W${game.levelFour.mistakes} M${game.levelFour.missed}`;
+    } else if (game.state === GAME_STATES.PLAYING && game.currentLevel === 5) {
+      oreHud.textContent = `STAGE ${getLevelFiveStage()}/3 · ${game.levelFive.collected}/${LEVEL_FIVE_TARGET} · W${game.levelFive.mistakes} M${game.levelFive.missed}`;
     } else {
       oreHud.textContent = game.state === GAME_STATES.PLAYING && game.currentLevel === 1
         ? `${LEVEL_ONE_ORES[Math.min(game.levelOne.oreIndex, LEVEL_ONE_TARGET - 1)].name} · ${game.levelOne.collected}/${LEVEL_ONE_TARGET} · ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES} ERRORS`
@@ -2071,6 +2831,20 @@ function update(deltaTime) {
   }
   if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
     updateLevelFour(deltaTime);
+  }
+  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 5) {
+    updateLevelFive(deltaTime);
+  }
+  if (game.state === GAME_STATES.LEVEL_COMPLETE && game.currentLevel === 5) {
+    const level = game.levelFive;
+    level.extractionTime += deltaTime;
+    level.sparks = level.sparks.filter((spark) => {
+      spark.x += spark.vx * deltaTime;
+      spark.y += spark.vy * deltaTime;
+      spark.vy += 45 * deltaTime;
+      spark.life -= deltaTime;
+      return spark.life > 0;
+    });
   }
   if (game.state === GAME_STATES.PLAYING) {
     game.centrifuge.activationCooldown = Math.max(0, game.centrifuge.activationCooldown - deltaTime);
@@ -2179,6 +2953,17 @@ function activateSelectedDrum() {
       return;
     }
   }
+  if (game.currentLevel === 5 && getLevelFiveStage() === 3) {
+    const level = game.levelFive;
+    const machine = level.machines[level.selectedMachine];
+    if (machine.malfunctioning || level.repairMachineIndex === level.selectedMachine) {
+      game.centrifuge.activationCooldown = 0.55;
+      level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
+      level.warningTime = 1.5;
+      playUiSound(240);
+      return;
+    }
+  }
   if (!game.centrifuge.selectedDrum) {
     if (game.currentLevel === 3) {
       game.centrifuge.activationCooldown = 0.55;
@@ -2199,6 +2984,16 @@ function activateSelectedDrum() {
       playUiSound(220);
       return;
     }
+    if (game.currentLevel === 5) {
+      const stage = getLevelFiveStage();
+      game.centrifuge.activationCooldown = 0.55;
+      game.levelFive.warningText = "NO DENSITY DRUM SELECTED · CORE STABILITY −5%";
+      game.levelFive.warningTime = 1.5;
+      recordLevelFiveMistake("incorrect");
+      advanceLevelFiveConveyor(stage);
+      playUiSound(220);
+      return;
+    }
     game.centrifuge.feedbackText = "SELECT A DENSITY DRUM FIRST";
     game.centrifuge.feedbackKind = "incorrect";
     game.centrifuge.feedbackTime = 0.75;
@@ -2208,6 +3003,47 @@ function activateSelectedDrum() {
 
   game.centrifuge.activationCooldown = 0.85;
   game.centrifuge.feedbackTime = 0.75;
+
+  if (game.currentLevel === 5) {
+    const level = game.levelFive;
+    const stage = getLevelFiveStage();
+    const ore = getCurrentLevelFiveOre();
+    const requiredNode = getLevelFiveRequiredNode(ore, stage);
+    const machine = level.machines[level.selectedMachine];
+    const correctCombination =
+      game.centrifuge.selectedNode === requiredNode
+      && game.centrifuge.selectedDrum === ore.density
+      && (stage !== 3 || level.selectedMachine === ore.machine);
+
+    if (correctCombination) {
+      level.collected += 1;
+      level.oreIndex += 1;
+      level.oreTimeRemaining = LEVEL_FIVE_ORE_TIME_LIMIT;
+      level.resinPressure = Math.max(0, level.resinPressure - 5);
+      game.centrifuge.feedbackKind = "correct";
+      game.centrifuge.feedbackText = "ORE SEPARATED";
+      level.warningText = `ORE ${level.collected}/${LEVEL_FIVE_TARGET} PROCESSED`;
+      level.warningTime = 1.2;
+      playUiSound(760);
+      advanceLevelFiveConveyor(stage);
+      if (level.collected === 20) startLevelFiveStageThree();
+      if (level.collected >= LEVEL_FIVE_TARGET) completeLevelFive();
+      return;
+    }
+
+    recordLevelFiveMistake("incorrect");
+    if (stage === 3 && machine) {
+      machine.damage = Math.min(100, machine.damage + LEVEL_FOUR_WRONG_DAMAGE);
+      if (machine.damage >= 100) game.failLevel();
+    }
+    game.centrifuge.feedbackKind = "incorrect";
+    game.centrifuge.feedbackText = "INCORRECT ORE ROUTE";
+    level.warningText = `INCORRECT PROCESSING · CORE STABILITY ${level.coreStability}%`;
+    level.warningTime = 1.5;
+    playUiSound(220);
+    advanceLevelFiveConveyor(stage);
+    return;
+  }
 
   if (game.currentLevel === 4) {
     const level = game.levelFour;
@@ -2407,16 +3243,24 @@ function handleKeyDown(event) {
     }
 
     if (
-      game.currentLevel === 4
+      (game.currentLevel === 4 || game.currentLevel === 5 && getLevelFiveStage() === 3)
       && (event.code === "Digit4" || event.code === "Digit5" || event.code === "Digit6")
     ) {
-      game.levelFour.selectedMachine = Number(event.code.slice(-1)) - 4;
+      const selectedMachine = Number(event.code.slice(-1)) - 4;
+      if (game.currentLevel === 4) game.levelFour.selectedMachine = selectedMachine;
+      else game.levelFive.selectedMachine = selectedMachine;
       event.preventDefault();
       return;
     }
 
     if (game.currentLevel === 4 && event.code === "KeyR") {
       beginMachineRepair();
+      event.preventDefault();
+      return;
+    }
+
+    if (game.currentLevel === 5 && getLevelFiveStage() === 3 && event.code === "KeyR") {
+      beginLevelFiveRepair();
       event.preventDefault();
       return;
     }
@@ -2482,12 +3326,16 @@ function handleMouseUp(event) {
 
 function handleCanvasClick(event) {
   updateMousePosition(event);
-  if (game.state === GAME_STATES.PLAYING && game.currentLevel === 4) {
+  if (
+    game.state === GAME_STATES.PLAYING
+    && (game.currentLevel === 4 || game.currentLevel === 5 && getLevelFiveStage() === 3)
+  ) {
     const machineBounds = game.centrifuge.machineBounds || [];
     for (const bounds of machineBounds) {
       if (isPointInside(game.input.mouse, bounds)) {
-        game.levelFour.selectedMachine = bounds.machineIndex;
-        game.centrifuge.feedbackText = `MACHINE ${game.levelFour.machines[bounds.machineIndex].name} SELECTED`;
+        const machineState = game.currentLevel === 4 ? game.levelFour : game.levelFive;
+        machineState.selectedMachine = bounds.machineIndex;
+        game.centrifuge.feedbackText = `MACHINE ${machineState.machines[bounds.machineIndex].name} SELECTED`;
         game.centrifuge.feedbackKind = "";
         game.centrifuge.feedbackTime = 0.75;
         playUiSound(520);
