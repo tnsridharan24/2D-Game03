@@ -129,6 +129,46 @@ const ORE_DENSITY_VISUALS = Object.freeze({
   medium: Object.freeze({ radius: 13, color: "#d99742" }),
   heavy: Object.freeze({ radius: 17, color: "#d66e39" }),
 });
+const GAME_SOUND_EFFECTS = Object.freeze({
+  oreCollection: [
+    { delay: 0, startFrequency: 590, endFrequency: 790, duration: 0.12, waveform: "triangle", volume: 0.04 },
+    { delay: 0.09, startFrequency: 790, endFrequency: 1050, duration: 0.16, waveform: "sine", volume: 0.04 },
+  ],
+  incorrect: [
+    { delay: 0, startFrequency: 245, endFrequency: 165, duration: 0.14, waveform: "triangle", volume: 0.042 },
+    { delay: 0.1, startFrequency: 155, endFrequency: 112, duration: 0.16, waveform: "sawtooth", volume: 0.028 },
+  ],
+  conveyorReversal: [
+    { delay: 0, startFrequency: 310, endFrequency: 540, duration: 0.18, waveform: "triangle", volume: 0.035 },
+    { delay: 0.13, startFrequency: 520, endFrequency: 280, duration: 0.22, waveform: "sawtooth", volume: 0.026 },
+  ],
+  resinImpact: [
+    { delay: 0, startFrequency: 118, endFrequency: 48, duration: 0.25, waveform: "sine", volume: 0.055 },
+    { delay: 0.025, startFrequency: 360, endFrequency: 145, duration: 0.19, waveform: "triangle", volume: 0.036 },
+  ],
+  repairStart: [
+    { delay: 0, startFrequency: 275, endFrequency: 380, duration: 0.12, waveform: "triangle", volume: 0.03 },
+    { delay: 0.12, startFrequency: 390, endFrequency: 520, duration: 0.15, waveform: "sine", volume: 0.032 },
+  ],
+  repairComplete: [
+    { delay: 0, startFrequency: 470, endFrequency: 560, duration: 0.14, waveform: "sine", volume: 0.038 },
+    { delay: 0.12, startFrequency: 620, endFrequency: 740, duration: 0.16, waveform: "sine", volume: 0.042 },
+    { delay: 0.25, startFrequency: 800, endFrequency: 1000, duration: 0.22, waveform: "triangle", volume: 0.044 },
+  ],
+  victory: [
+    { delay: 0, startFrequency: 523, endFrequency: 523, duration: 0.16, waveform: "sine", volume: 0.04 },
+    { delay: 0.13, startFrequency: 659, endFrequency: 659, duration: 0.16, waveform: "sine", volume: 0.042 },
+    { delay: 0.26, startFrequency: 784, endFrequency: 784, duration: 0.18, waveform: "sine", volume: 0.044 },
+    { delay: 0.41, startFrequency: 1047, endFrequency: 1047, duration: 0.32, waveform: "triangle", volume: 0.046 },
+  ],
+  finalVictory: [
+    { delay: 0.18, startFrequency: 392, endFrequency: 392, duration: 0.2, waveform: "sine", volume: 0.038 },
+    { delay: 0.36, startFrequency: 523, endFrequency: 523, duration: 0.2, waveform: "sine", volume: 0.04 },
+    { delay: 0.54, startFrequency: 659, endFrequency: 659, duration: 0.2, waveform: "sine", volume: 0.042 },
+    { delay: 0.72, startFrequency: 784, endFrequency: 784, duration: 0.22, waveform: "triangle", volume: 0.044 },
+    { delay: 0.92, startFrequency: 1047, endFrequency: 1047, duration: 0.42, waveform: "triangle", volume: 0.048 },
+  ],
+});
 const FINAL_COMPLETED_STORAGE_KEY = "amberCavern.completed";
 const FINAL_SCORE_STORAGE_KEY = "amberCavern.finalScore";
 
@@ -352,6 +392,7 @@ const game = {
     );
     saveUnlockedLevel();
     this.setState(GAME_STATES.LEVEL_COMPLETE);
+    playGameSound(this.currentLevel === 5 ? "finalVictory" : "victory");
     return true;
   },
 
@@ -511,6 +552,7 @@ function beginMachineRepair() {
   level.warningText = `REPAIRING MACHINE ${machine.name}`;
   level.warningTime = 1.5;
   addMachineSparks(machineIndex, 8);
+  playGameSound("repairStart");
 }
 
 function updateLevelFour(deltaTime) {
@@ -558,7 +600,7 @@ function updateLevelFour(deltaTime) {
       level.warningTime = 2;
       level.repairMachineIndex = null;
       level.repairProgress = 0;
-      playUiSound(760);
+      playGameSound("repairComplete");
     }
   }
 
@@ -665,6 +707,7 @@ function advanceLevelFiveConveyor(stage) {
     startOreAnimation();
     level.warningText = `CONVEYOR REVERSED · ${level.conveyorDirection > 0 ? "FORWARD" : "REVERSE"}`;
     level.warningTime = 1.5;
+    playGameSound("conveyorReversal");
   }
 }
 
@@ -779,6 +822,7 @@ function beginLevelFiveRepair() {
   level.warningText = `REPAIRING MACHINE ${machine.name}`;
   level.warningTime = 1.5;
   addLevelFiveSparks(machineIndex, 8);
+  playGameSound("repairStart");
 }
 
 function emitResinTrail(level, drop, deltaTime) {
@@ -838,7 +882,7 @@ function impactLevelFiveResin(x, y) {
     };
   }));
   addResinImpactEffect(level, x, y);
-  playUiSound(170);
+  playGameSound("resinImpact");
   if (level.coreStability <= 0 || level.resinPressure >= LEVEL_FIVE_CRITICAL_PRESSURE) {
     level.warningText = level.coreStability <= 0
       ? "AMBER CORE STABILITY LOST"
@@ -936,7 +980,7 @@ function updateLevelFive(deltaTime) {
         level.warningTime = 2;
         level.repairMachineIndex = null;
         level.repairProgress = 0;
-        playUiSound(760);
+        playGameSound("repairComplete");
       }
     }
   }
@@ -1022,7 +1066,7 @@ function createResinImpact(x, y) {
     };
   }));
   addResinImpactEffect(level, x, y);
-  playUiSound(180);
+  playGameSound("resinImpact");
 
   if (level.resinPressure >= LEVEL_THREE_CRITICAL_PRESSURE) {
     level.feedbackText = "RESIN PRESSURE CRITICAL";
@@ -3568,7 +3612,7 @@ function update(deltaTime) {
           advanceLevelThreeOre();
           game.levelThree.feedbackText = "ORE MISSED · A NEW ORE IS INCOMING";
           game.levelThree.feedbackTime = 1.4;
-          playUiSound(240);
+          playGameSound("incorrect");
         }
       }
     }
@@ -3661,6 +3705,55 @@ function playUiSound(frequency = 520) {
   }
 }
 
+function playGameSound(effectName) {
+  if (!game.soundEnabled) return;
+
+  if (!Object.prototype.hasOwnProperty.call(GAME_SOUND_EFFECTS, effectName)) {
+    throw new Error(`Unknown game sound effect: ${effectName}`);
+  }
+  const notes = GAME_SOUND_EFFECTS[effectName];
+
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) {
+    console.warn("Web Audio is unavailable; gameplay sounds cannot be played.");
+    return;
+  }
+
+  if (!game.audioContext) game.audioContext = new AudioContextConstructor();
+  const audio = game.audioContext;
+  const playPattern = () => {
+    const startTime = audio.currentTime;
+    notes.forEach((note) => {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const noteStart = startTime + note.delay;
+      oscillator.type = note.waveform;
+      oscillator.frequency.setValueAtTime(note.startFrequency, noteStart);
+      if (note.startFrequency !== note.endFrequency) {
+        oscillator.frequency.exponentialRampToValueAtTime(
+          note.endFrequency,
+          noteStart + note.duration,
+        );
+      }
+      gain.gain.setValueAtTime(0.001, noteStart);
+      gain.gain.exponentialRampToValueAtTime(note.volume, noteStart + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, noteStart + note.duration);
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(noteStart);
+      oscillator.stop(noteStart + note.duration);
+    });
+  };
+
+  if (audio.state === "suspended") {
+    audio.resume().then(playPattern).catch((error) => {
+      console.error("Unable to resume gameplay audio.", error);
+    });
+  } else {
+    playPattern();
+  }
+}
+
 function toggleSound() {
   game.soundEnabled = !game.soundEnabled;
 }
@@ -3698,7 +3791,7 @@ function activateSelectedDrum() {
       game.centrifuge.activationCooldown = 0.55;
       level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
       level.warningTime = 1.5;
-      playUiSound(240);
+      playGameSound("incorrect");
       return;
     }
   }
@@ -3710,7 +3803,7 @@ function activateSelectedDrum() {
       game.centrifuge.activationCooldown = 0.55;
       level.warningText = `MACHINE ${machine.name} UNAVAILABLE · REPAIR BEFORE USE`;
       level.warningTime = 1.5;
-      playUiSound(240);
+      playGameSound("incorrect");
       return;
     }
   }
@@ -3726,7 +3819,7 @@ function activateSelectedDrum() {
       game.levelThree.feedbackText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
       game.levelThree.feedbackTime = 1.4;
       recordLevelThreeError("incorrect");
-      playUiSound(240);
+      playGameSound("incorrect");
       return;
     }
     if (game.currentLevel === 4) {
@@ -3737,7 +3830,7 @@ function activateSelectedDrum() {
       const machine = game.levelFour.machines[game.levelFour.selectedMachine];
       machine.damage = Math.min(100, machine.damage + LEVEL_FOUR_WRONG_DAMAGE);
       if (machine.damage >= 100) game.failLevel();
-      playUiSound(220);
+      playGameSound("incorrect");
       return;
     }
     if (game.currentLevel === 5) {
@@ -3747,13 +3840,13 @@ function activateSelectedDrum() {
       game.levelFive.warningTime = 1.5;
       recordLevelFiveMistake("incorrect");
       advanceLevelFiveConveyor(stage);
-      playUiSound(220);
+      playGameSound("incorrect");
       return;
     }
     game.centrifuge.feedbackText = "SELECT A DENSITY DRUM FIRST";
     game.centrifuge.feedbackKind = "incorrect";
     game.centrifuge.feedbackTime = 0.75;
-    playUiSound(240);
+    playGameSound("incorrect");
     return;
   }
 
@@ -3783,7 +3876,7 @@ function activateSelectedDrum() {
       game.centrifuge.feedbackText = "ORE SEPARATED";
       level.warningText = `ORE ${level.collected}/${LEVEL_FIVE_TARGET} PROCESSED`;
       level.warningTime = 1.2;
-      playUiSound(760);
+      playGameSound("oreCollection");
       advanceLevelFiveConveyor(stage);
       if (level.collected === 20) startLevelFiveStageThree();
       if (level.collected >= LEVEL_FIVE_TARGET) completeLevelFive();
@@ -3799,7 +3892,7 @@ function activateSelectedDrum() {
     game.centrifuge.feedbackText = "INCORRECT ORE ROUTE";
     level.warningText = `INCORRECT PROCESSING · CORE STABILITY ${level.coreStability}%`;
     level.warningTime = 1.5;
-    playUiSound(220);
+    playGameSound("incorrect");
     advanceLevelFiveConveyor(stage);
     return;
   }
@@ -3824,7 +3917,7 @@ function activateSelectedDrum() {
       game.centrifuge.feedbackText = `ORE PROCESSED BY MACHINE ${machine.name}`;
       level.warningText = "";
       level.warningTime = 0;
-      playUiSound(760);
+      playGameSound("oreCollection");
       if (level.collected >= LEVEL_FOUR_TARGET) game.completeLevel();
       return;
     }
@@ -3838,7 +3931,7 @@ function activateSelectedDrum() {
     if (level.mistakes + level.missed >= LEVEL_FOUR_MAX_ERRORS || machine.damage >= 100) {
       game.failLevel();
     }
-    playUiSound(220);
+    playGameSound("incorrect");
     return;
   }
 
@@ -3863,7 +3956,7 @@ function activateSelectedDrum() {
       level.feedbackTime = 1.3;
       game.centrifuge.feedbackText = "CORRECT ORE PROCESSED";
       game.centrifuge.feedbackKind = "correct";
-      playUiSound(760);
+      playGameSound("oreCollection");
       if (level.collected >= LEVEL_THREE_TARGET) {
         game.completeLevel();
       }
@@ -3875,7 +3968,7 @@ function activateSelectedDrum() {
     game.centrifuge.feedbackKind = "incorrect";
     game.centrifuge.feedbackText = "WRONG ORE COMBINATION";
     recordLevelThreeError("incorrect");
-    playUiSound(220);
+    playGameSound("incorrect");
     return;
   }
 
@@ -3893,7 +3986,7 @@ function activateSelectedDrum() {
       startOreAnimation();
       game.centrifuge.feedbackKind = "correct";
       game.centrifuge.feedbackText = `CORRECT · ${ore.name.toUpperCase()} COLLECTED`;
-      playUiSound(760);
+      playGameSound("oreCollection");
 
       if (game.levelOne.collected >= LEVEL_ONE_TARGET) {
         game.completeLevel();
@@ -3911,7 +4004,7 @@ function activateSelectedDrum() {
     game.centrifuge.feedbackText =
       `WRONG COMBO · REQUIRED NODE ${requiredNode} / ${ore.density.toUpperCase()}`
       + ` · MISTAKE ${game.levelOne.mistakes}/${LEVEL_ONE_MAX_MISTAKES}`;
-    playUiSound(220);
+    playGameSound("incorrect");
 
     if (game.levelOne.mistakes >= LEVEL_ONE_MAX_MISTAKES) {
       game.failLevel();
