@@ -3405,6 +3405,7 @@ function drawPausedScreen() {
 
 function drawFinalVictoryScreen() {
   const level = game.levelFive;
+  const breakdown = level.scoreBreakdown;
   const extractionProgress = Math.min(1, level.extractionTime / 3);
   drawAmberCore(extractionProgress);
   drawFinalExtractionParticles();
@@ -3413,19 +3414,35 @@ function drawFinalVictoryScreen() {
   drawText("AMBER CORE STABILIZED", 640, 92, 30, "#ffe1a0", 700);
   drawText("FINAL EXTRACTION COMPLETE", 640, 132, 13, "#dfb769", 600);
   drawText(
-    `CORE STABILITY ${level.coreStability}%  ·  PROCESSED ${level.collected}/${LEVEL_FIVE_TARGET}`,
+    `SUCCESSFUL ORES ${level.collected}/${LEVEL_FIVE_TARGET}  ·  WRONG ${level.mistakes}  ·  MISSED ${level.missed}`,
     640,
-    498,
-    14,
+    458,
+    12,
     "#f1d59f",
+    600,
+  );
+  drawText(
+    `TIME ${formatRunTime(level.runTime)}  ·  CORE STABILITY ${level.coreStability}%`,
+    640,
+    482,
+    12,
+    "#e7c37d",
     600,
   );
   drawText(
     `FINAL SCORE ${level.finalScore}  ·  BEST SCORE ${game.finalRecord.highScore}`,
     640,
-    528,
+    506,
     13,
     "#e7c37d",
+    600,
+  );
+  drawText(
+    `ORES +${breakdown.orePoints}  ·  SPEED +${breakdown.timeBonus}  ·  CORE +${breakdown.stabilityBonus}  ·  PENALTIES -${breakdown.penalties}`,
+    640,
+    530,
+    10,
+    "#c9ab7f",
     600,
   );
   drawText("YOU HAVE COMPLETED AMBER CAVERN CENTRIFUGE", 640, 558, 15, "#fff0c8", 700);
@@ -3457,6 +3474,9 @@ function drawLevelCompleteScreen() {
     return;
   }
 
+  const record = getCurrentRunRecord();
+  const level = record.level;
+  const breakdown = level.scoreBreakdown;
   const hasNextLevel = game.currentLevel < LEVELS.length;
   drawStatePanel(
     "LEVEL COMPLETE",
@@ -3465,6 +3485,22 @@ function drawLevelCompleteScreen() {
       : game.currentLevel === 4
         ? `ALL MACHINES OPERATIONAL  ·  ${game.levelFour.collected} ORES PROCESSED`
         : `LEVEL ${game.currentLevel} CLEARED  ·  ${game.unlockedLevel} OF ${LEVELS.length} EXPEDITIONS UNLOCKED`,
+  );
+  drawText(
+    `SUCCESSFUL ORES ${level.collected}/${record.target}  ·  WRONG ${level.mistakes}  ·  MISSED ${level.missed || 0}`,
+    640,
+    348,
+    12,
+    "#f1d59f",
+    600,
+  );
+  drawText(
+    `TIME ${formatRunTime(level.runTime)}  ·  SCORE ${level.finalScore}  ·  SPEED BONUS +${breakdown.timeBonus}  ·  PENALTIES -${breakdown.penalties}`,
+    640,
+    366,
+    10,
+    "#e4b45f",
+    600,
   );
   if (hasNextLevel) {
     drawButton({
@@ -3558,6 +3594,27 @@ function drawGameOverScreen() {
     );
   } else {
     drawStatePanel("EXPEDITION ENDED", "THE CAVERN WILL BE HERE WHEN YOU ARE READY");
+  }
+  const record = getCurrentRunRecord();
+  if (record) {
+    if (game.currentLevel === 1) {
+      drawText(
+        `SUCCESSFUL ORES ${record.level.collected}/${record.target}  ·  MISTAKES ${record.level.mistakes}`,
+        640,
+        350,
+        12,
+        "#e6b874",
+        600,
+      );
+    }
+    drawText(
+      `RUN TIME ${formatRunTime(record.level.runTime)}  ·  FINAL SCORE ${record.level.finalScore}`,
+      640,
+      370,
+      11,
+      "#e6b874",
+      600,
+    );
   }
   drawButton({
     id: "game-over-level-select",
@@ -3660,6 +3717,9 @@ function render() {
 function update(deltaTime) {
   game.elapsedTime += deltaTime;
   game.stateTime += deltaTime;
+  if (game.state === GAME_STATES.PLAYING) {
+    game.runElapsedTime += deltaTime;
+  }
   updateDustParticles(deltaTime);
   game.noticeTime = Math.max(0, game.noticeTime - deltaTime);
   if (game.state === GAME_STATES.PLAYING && game.currentLevel === 3) {
