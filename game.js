@@ -231,6 +231,7 @@ const game = {
     feedbackTime: 0,
     feedbackText: "",
     feedbackKind: "",
+    densityFeedback: null,
   },
   levelOne: {
     oreIndex: 0,
@@ -351,6 +352,7 @@ function resetLevelOne() {
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
+  game.centrifuge.densityFeedback = null;
 }
 
 function resetLevelThree() {
@@ -374,6 +376,7 @@ function resetLevelThree() {
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
+  game.centrifuge.densityFeedback = null;
 }
 
 function resetLevelFour() {
@@ -402,6 +405,7 @@ function resetLevelFour() {
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
+  game.centrifuge.densityFeedback = null;
 }
 
 function getCurrentLevelOneOre() {
@@ -596,6 +600,7 @@ function resetLevelFive() {
   game.centrifuge.feedbackTime = 0;
   game.centrifuge.feedbackText = "";
   game.centrifuge.feedbackKind = "";
+  game.centrifuge.densityFeedback = null;
 }
 
 function getLevelFiveStage() {
@@ -897,6 +902,23 @@ function advanceLevelThreeOre() {
 
 function getCurrentLevelThreeOre() {
   return game.levelThree.oreRun[game.levelThree.oreIndex % game.levelThree.oreRun.length];
+}
+
+function getCurrentOreForDensityFeedback() {
+  if (game.currentLevel === 1) return getCurrentLevelOneOre();
+  if (game.currentLevel === 3) return getCurrentLevelThreeOre();
+  if (game.currentLevel === 4) return getCurrentLevelFourOre();
+  if (game.currentLevel === 5) return getCurrentLevelFiveOre();
+  return null;
+}
+
+function setDensityFeedback(ore, selectedDensity, actionCorrect) {
+  game.centrifuge.densityFeedback = {
+    selectedDensity,
+    requiredDensity: ore.density,
+    matches: selectedDensity === ore.density,
+    actionCorrect,
+  };
 }
 
 function recordLevelThreeError(kind) {
@@ -2466,6 +2488,10 @@ function drawPlayingScreen() {
     { id: "medium", label: "MEDIUM", x: 555, y: drumY, width: 170, height: drumHeight, density: "MID" },
     { id: "heavy", label: "HEAVY", x: 710, y: drumY, width: 170, height: drumHeight, density: "HIGH" },
   ];
+  const activeOre = getCurrentOreForDensityFeedback();
+  const recentDensityFeedback = game.centrifuge.feedbackTime > 0
+    ? game.centrifuge.densityFeedback
+    : null;
 
   game.centrifuge.nodeBounds = nodes.map((node) => ({
     x: node.x - 58,
@@ -2521,33 +2547,124 @@ function drawPlayingScreen() {
 
   drums.forEach((drum) => {
     const selected = game.centrifuge.selectedDrum === drum.id;
+    const required = activeOre && activeOre.density === drum.id;
+    const densityFeedback = recentDensityFeedback
+      && recentDensityFeedback.selectedDensity === drum.id
+      ? recentDensityFeedback
+      : null;
+    const matches = densityFeedback
+      ? densityFeedback.matches
+      : selected && activeOre && activeOre.density === drum.id;
+    const selectedColor = matches ? "#a7d36f" : "#e77860";
+    const densityVisual = ORE_DENSITY_VISUALS[drum.id];
     const hover = game.input.mouse.inside
       && isPointInside(game.input.mouse, game.centrifuge.drumBounds.find((bounds) => bounds.id === drum.id));
     context.save();
     roundRectPath(drum.x, drum.y, drum.width, drum.height, 10);
     context.fillStyle = selected ? "rgba(121, 74, 31, 0.96)" : "rgba(38, 30, 22, 0.96)";
     context.fill();
-    context.strokeStyle = selected || hover ? "#ffd58a" : "rgba(217, 151, 66, 0.48)";
-    context.lineWidth = selected ? 3 : 1.5;
+    context.strokeStyle = selected
+      ? selectedColor
+      : required
+        ? densityVisual.color
+        : hover ? "#ffd58a" : "rgba(217, 151, 66, 0.48)";
+    context.lineWidth = selected ? 3 : required ? 2.5 : 1.5;
     if (selected) {
-      context.shadowColor = "rgba(255, 184, 72, 0.58)";
+      context.shadowColor = selectedColor;
       context.shadowBlur = 14;
+    } else if (required) {
+      context.shadowColor = densityVisual.color;
+      context.shadowBlur = 9;
     }
     context.stroke();
     context.restore();
+    if (required) {
+      drawText("REQUIRED", drum.x + drum.width / 2, drum.y + 13, 7, densityVisual.color, 700);
+    }
     drawText(drum.label, drum.x + drum.width / 2, drum.y + 27, 14, selected ? "#fff0bd" : "#d8bc90", 600);
     drawText(drum.density, drum.x + drum.width / 2, drum.y + 51, 9, "#9c8060", 600);
+    if (selected && activeOre) {
+      const densityStatus = densityFeedback
+        ? densityFeedback.matches
+          ? densityFeedback.actionCorrect ? "MATCH · SORTED" : "MATCH · CHECK ROUTE"
+          : `WRONG · NEEDS ${densityFeedback.requiredDensity.toUpperCase()}`
+        : activeOre.density === drum.id
+          ? "DENSITY MATCH"
+          : `NEEDS ${activeOre.density.toUpperCase()}`;
+      const statusColor = matches ? "#a7d36f" : "#ff8b72";
+      drawText(
+        densityStatus,
+        drum.x + drum.width / 2,
+        drum.y + drum.height - 5,
+        7,
+        statusColor,
+        700,
+      );
+    }
   });
+
+  if (activeOre) {
+    let densityMessage;
+    let densityMatches;
+    if (recentDensityFeedback) {
+      densityMatches = recentDensityFeedback.matches;
+      if (recentDensityFeedback.selectedDensity === null) {
+        densityMessage = `SELECT ${recentDensityFeedback.requiredDensity.toUpperCase()} DRUM`;
+      } else if (recentDensityFeedback.matches) {
+        densityMessage = recentDensityFeedback.actionCorrect
+          ? `${recentDensityFeedback.requiredDensity.toUpperCase()} MATCH · SORTED`
+          : `${recentDensityFeedback.requiredDensity.toUpperCase()} MATCH · CHECK ROUTE`;
+      } else {
+        densityMessage =
+          `${recentDensityFeedback.selectedDensity.toUpperCase()} WRONG · NEED ${recentDensityFeedback.requiredDensity.toUpperCase()}`;
+      }
+    } else if (game.centrifuge.selectedDrum) {
+      densityMatches = game.centrifuge.selectedDrum === activeOre.density;
+      densityMessage = densityMatches
+        ? `${activeOre.density.toUpperCase()} DENSITY MATCH`
+        : `${game.centrifuge.selectedDrum.toUpperCase()} WRONG · NEED ${activeOre.density.toUpperCase()}`;
+    } else {
+      densityMatches = null;
+      densityMessage = `REQUIRED DENSITY · ${activeOre.density.toUpperCase()}`;
+    }
+
+    const densityColor = densityMatches
+      ? "#a7d36f"
+      : (recentDensityFeedback
+        ? recentDensityFeedback.selectedDensity === null
+        : !game.centrifuge.selectedDrum)
+        ? "#f0c875"
+        : "#ff8b72";
+    if (game.currentLevel === 5) {
+      roundRectPath(970, 540, 260, 34, 7);
+      context.fillStyle = "rgba(13, 10, 8, 0.9)";
+      context.fill();
+      context.strokeStyle = densityColor;
+      context.lineWidth = 1.5;
+      context.stroke();
+      drawText(densityMessage, 1100, 561, 10, densityColor, 700);
+    } else {
+      roundRectPath(400, 566, 480, 26, 6);
+      context.fillStyle = "rgba(13, 10, 8, 0.88)";
+      context.fill();
+      context.strokeStyle = densityColor;
+      context.lineWidth = 1.5;
+      context.stroke();
+      drawText(densityMessage, 640, 583, 12, densityColor, 700);
+    }
+  }
 
   if (game.centrifuge.feedbackTime > 0) {
     const pulse = 0.4 + Math.sin(game.elapsedTime * 12) * 0.18;
     context.save();
     context.globalAlpha = pulse;
-    context.strokeStyle = game.centrifuge.feedbackKind === "correct"
-      ? "#a7d36f"
-      : game.centrifuge.feedbackKind === "incorrect"
-        ? "#e77860"
-        : "#ffd58a";
+    context.strokeStyle = recentDensityFeedback
+      ? recentDensityFeedback.matches ? "#a7d36f" : "#e77860"
+      : game.centrifuge.feedbackKind === "correct"
+        ? "#a7d36f"
+        : game.centrifuge.feedbackKind === "incorrect"
+          ? "#e77860"
+          : "#ffd58a";
     context.lineWidth = 4;
     const selectedDrum = drums.find((drum) => drum.id === game.centrifuge.selectedDrum);
     if (selectedDrum) {
@@ -2980,6 +3097,9 @@ function update(deltaTime) {
   if (game.state === GAME_STATES.PLAYING) {
     game.centrifuge.activationCooldown = Math.max(0, game.centrifuge.activationCooldown - deltaTime);
     game.centrifuge.feedbackTime = Math.max(0, game.centrifuge.feedbackTime - deltaTime);
+    if (game.centrifuge.feedbackTime === 0) {
+      game.centrifuge.densityFeedback = null;
+    }
     if (
       game.centrifuge.feedbackTime === 0
       && (
@@ -3097,6 +3217,11 @@ function activateSelectedDrum() {
     }
   }
   if (!game.centrifuge.selectedDrum) {
+    const ore = getCurrentOreForDensityFeedback();
+    if (ore) {
+      setDensityFeedback(ore, null, false);
+      game.centrifuge.feedbackTime = 0.75;
+    }
     if (game.currentLevel === 3) {
       game.centrifuge.activationCooldown = 0.55;
       game.levelThree.feedbackText = "NO DENSITY DRUM SELECTED · ACTION COUNTED";
@@ -3146,6 +3271,7 @@ function activateSelectedDrum() {
       game.centrifuge.selectedNode === requiredNode
       && game.centrifuge.selectedDrum === ore.density
       && (stage !== 3 || level.selectedMachine === ore.machine);
+    setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
       level.collected += 1;
@@ -3186,6 +3312,7 @@ function activateSelectedDrum() {
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density
       && level.selectedMachine === ore.machine;
+    setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
       level.collected += 1;
@@ -3220,6 +3347,7 @@ function activateSelectedDrum() {
     const correctCombination =
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density;
+    setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
       level.collected += 1;
@@ -3254,6 +3382,7 @@ function activateSelectedDrum() {
     const correctCombination =
       game.centrifuge.selectedNode === ore.node
       && game.centrifuge.selectedDrum === ore.density;
+    setDensityFeedback(ore, game.centrifuge.selectedDrum, correctCombination);
 
     if (correctCombination) {
       game.levelOne.collected += 1;
@@ -3369,6 +3498,7 @@ function handleKeyDown(event) {
         Digit9: "heavy",
       };
       game.centrifuge.selectedDrum = drumByDigit[event.code];
+      game.centrifuge.densityFeedback = null;
       game.centrifuge.feedbackText = `${game.centrifuge.selectedDrum.toUpperCase()} DRUM SELECTED`;
       game.centrifuge.feedbackKind = "";
       game.centrifuge.feedbackTime = 0.75;
@@ -3491,7 +3621,9 @@ function handleCanvasClick(event) {
     for (const drum of game.centrifuge.drumBounds) {
       if (isPointInside(game.input.mouse, drum)) {
         game.centrifuge.selectedDrum = drum.id;
+        game.centrifuge.densityFeedback = null;
         game.centrifuge.feedbackText = `${drum.id.toUpperCase()} DRUM SELECTED`;
+        game.centrifuge.feedbackTime = 0.75;
         playUiSound(560);
         return;
       }
